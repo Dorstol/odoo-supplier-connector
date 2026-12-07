@@ -16,13 +16,17 @@ from src.modules.orders.models import Order, OrderLine, OrderStatus
 from src.modules.orders.repository import OrderRepository
 from src.modules.orders.schemas import OrderCreate, OrderPage, OrderResponse
 from src.modules.products.service import ProductService
+from src.modules.webhooks.service import WebhookService
 
 
 @beartype
 class OrderService:
-    def __init__(self, repository: OrderRepository, products: ProductService) -> None:
+    def __init__(
+        self, repository: OrderRepository, products: ProductService, webhooks: WebhookService
+    ) -> None:
         self.repository = repository
         self.products = products
+        self.webhooks = webhooks
 
     async def create(self, client_id: UUID, data: OrderCreate) -> tuple[Order, bool]:
         """Return the order and whether this call created it."""
@@ -117,6 +121,7 @@ class OrderService:
         order.status_changed_at = now
         order.version += 1
         await self.repository.flush()
+        await self.webhooks.enqueue(order.client_id, OrderResponse.model_validate(order), now)
 
     @staticmethod
     def _is_same(order: Order, data: OrderCreate) -> bool:

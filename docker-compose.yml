@@ -10,6 +10,10 @@ x-supplier: &supplier
     SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:?set SUPPLIER_API_KEY in .env}
     SUPPLIER_ADMIN_KEY: ${SUPPLIER_ADMIN_KEY:?set SUPPLIER_ADMIN_KEY in .env}
     SUPPLIER_WEBHOOK_SECRET: ${SUPPLIER_WEBHOOK_SECRET:?set SUPPLIER_WEBHOOK_SECRET in .env}
+    # The UUID is the demo connection's, set in supplier_connector_demo/hooks.py.
+    SUPPLIER_WEBHOOK_URL: http://odoo:8069/supplier_connector/webhook/6f1c1c1e-3f0e-4c55-9d7e-2b8f6a0d4e11
+    CONFIRM_AFTER_SECONDS: ${CONFIRM_AFTER_SECONDS:-5}
+    SHIP_AFTER_SECONDS: ${SHIP_AFTER_SECONDS:-30}
 
 services:
   # Odoo and its database
@@ -58,6 +62,7 @@ services:
 
   supplier-api:
     <<: *supplier
+    command: sh -c "alembic upgrade head && python -m src.seed && exec uvicorn src.main:app --host 0.0.0.0 --port 8000"
     depends_on:
       supplier-db:
         condition: service_healthy
@@ -68,6 +73,14 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  # Confirms and ships orders, sends webhooks. It keeps running when the API is stopped.
+  supplier-worker:
+    <<: *supplier
+    command: python -m src.worker
+    depends_on:
+      supplier-api:
+        condition: service_healthy
 
 volumes:
   db-data:

@@ -12,9 +12,10 @@ from src.core.database import Base
 from src.modules.clients.models import Client
 from src.modules.orders.models import Order
 from src.modules.products.models import Product
+from src.modules.webhooks.models import WebhookDelivery
 
 # Importing a model adds its table to Base.metadata.
-MODELS = (Client, Order, Product)
+MODELS = (Client, Order, Product, WebhookDelivery)
 
 
 def run_migrations(connection: Connection) -> None:
