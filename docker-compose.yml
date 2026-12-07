@@ -2,7 +2,6 @@ name: odoo-supplier-connector
 
 x-supplier: &supplier
   build: ./supplier_api
-  image: odoo-supplier-connector-api
   environment:
     SUPPLIER_DB_HOST: supplier-db
     SUPPLIER_DB_PORT: 5432
