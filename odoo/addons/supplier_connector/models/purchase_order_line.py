@@ -44,11 +44,11 @@ class PurchaseOrderLine(models.Model):
                 continue
             # A line added after sending has no answer: the supplier delivers none of it.
             confirmed = line.supplier_confirmed_qty if line.supplier_answered else 0
+            other_price = float_compare(
+                line.price_unit_discounted, line.supplier_confirmed_price, precision_digits=price_digits
+            )
             line.supplier_differs = line.product_uom_id.compare(line.product_qty, confirmed) or (
-                confirmed
-                and float_compare(
-                    line.price_unit_discounted, line.supplier_confirmed_price, precision_digits=price_digits
-                )
+                confirmed and other_price
             )
 
     def _get_supplier_price_line(self):

@@ -37,6 +37,7 @@ class SupplierMessage(models.Model):
     kind = fields.Selection(
         [
             ('order_send', "Send order"),
+            ('order_cancel', "Cancel order"),
             ('catalog_sync', "Catalog sync"),
         ],
         required=True,
@@ -56,6 +57,8 @@ class SupplierMessage(models.Model):
         index=True,
     )
     attempts = fields.Integer(readonly=True)
+    # Unlike `attempts`, never reset: once tried, the supplier may have the message.
+    tried = fields.Boolean(readonly=True)
     next_attempt_at = fields.Datetime(string="Next Attempt", readonly=True)
     last_error = fields.Text(readonly=True)
     note = fields.Text(readonly=True)
@@ -92,11 +95,46 @@ class SupplierMessage(models.Model):
         # Start each message in a fresh transaction, so that the lock below sees what users have just changed.
         self.env['ir.cron']._commit_progress(remaining=len(due))
         for index, message in enumerate(due, start=1):
-            # Skips a message that a user is changing right now, for example by cancelling the order.
-            if message.try_lock_for_update() and message.state == 'pending' and message.connection_id.active:
+            if message._start_attempt():
                 message._process()
             if not self.env['ir.cron']._commit_progress(1, remaining=len(due) - index):
                 break
+
+    def _start_attempt(self):
+        """Count the attempt and save that before talking to the supplier.
+
+        If the server stops in the middle of the request, nobody knows whether the supplier got the order. The saved
+        mark tells that it might have, so cancelling the purchase order will then also cancel it at the supplier.
+        """
+        self.ensure_one()
+        if not self._lock_if_ready():
+            return False
+        self.write({'attempts': self.attempts + 1, 'tried': True})
+        self.env['ir.cron']._commit_progress()
+        return self._lock_if_ready()
+
+    def _lock_if_ready(self):
+        # A locked row means that a user is changing the message right now, for example cancelling the order.
+        return (
+            self.try_lock_for_update()
+            and self.state == 'pending'
+            and self.connection_id.active
+            and not self._is_waiting_for_cancellation()
+        )
+
+    def _is_waiting_for_cancellation(self):
+        """An order confirmed again is sent after its old version is cancelled, which frees the supplier's stock."""
+        return self.kind == 'order_send' and bool(
+            self.search_count(
+                [
+                    ('order_id', '=', self.order_id.id),
+                    ('kind', '=', 'order_cancel'),
+                    ('state', '=', 'pending'),
+                    ('id', '<', self.id),
+                ],
+                limit=1,
+            )
+        )
 
     def _process(self):
         self.ensure_one()
@@ -115,17 +153,15 @@ class SupplierMessage(models.Model):
             _logger.exception("Supplier message %s failed", self.id)
             self._register_failure(f"{type(error).__name__}: {error}", temporary=True)
         else:
-            self.write({'state': 'done', 'attempts': self.attempts + 1, 'last_error': False, **values})
+            self.write({'state': 'done', 'last_error': False, **values})
 
     def _register_failure(self, error, *, temporary):
-        attempts = self.attempts + 1
-        values = {'attempts': attempts, 'last_error': error}
-        if temporary and attempts <= len(RETRY_MINUTES):
-            next_attempt_at = fields.Datetime.now() + timedelta(minutes=RETRY_MINUTES[attempts - 1])
-            self.write({**values, 'next_attempt_at': next_attempt_at})
+        if temporary and self.attempts <= len(RETRY_MINUTES):
+            next_attempt_at = fields.Datetime.now() + timedelta(minutes=RETRY_MINUTES[self.attempts - 1])
+            self.write({'last_error': error, 'next_attempt_at': next_attempt_at})
             self._trigger_queue(next_attempt_at)
         else:
-            self.write({**values, 'state': 'failed'})
+            self.write({'last_error': error, 'state': 'failed'})
             if self.order_id:
                 self.order_id._on_supplier_message_failed(self)
 
@@ -142,6 +178,21 @@ class SupplierMessage(models.Model):
         self.order_id._apply_supplier_order(data)
         return {'response_body': json.dumps(data, indent=2)}
 
+    def _process_order_cancel(self):
+        order = self.order_id
+        is_current = order.supplier_order_key == self.order_key
+        try:
+            data = self.connection_id._get_client().cancel_order(self.order_key)
+        except SupplierError as error:
+            if error.status != 404:
+                raise
+            if is_current:
+                order.supplier_status = 'cancelled'
+            return {'note': self.env._("The supplier never got this order, there is nothing to cancel.")}
+        if is_current:
+            order._apply_supplier_order(data)
+        return {'response_body': json.dumps(data, indent=2)}
+
     def action_retry(self):
         """Try again now. For a failed message the attempts start over."""
         self.check_access('read')
@@ -152,6 +203,8 @@ class SupplierMessage(models.Model):
             if message.state == 'failed':
                 values.update(state='pending', attempts=0)
             if message.kind == 'order_send':
+                if message.order_id.state != 'purchase' or message.order_id.supplier_order_key != message.order_key:
+                    raise UserError(self.env._("This order was cancelled or confirmed again, so it can't be sent."))
                 # Take the order as it is now: the reason of the failure was probably fixed there.
                 values['request_body'] = json.dumps(message.order_id._prepare_supplier_order(), indent=2)
                 message.order_id.supplier_status = 'queued'

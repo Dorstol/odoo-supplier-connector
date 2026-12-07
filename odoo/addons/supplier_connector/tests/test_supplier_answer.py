@@ -143,9 +143,7 @@ class TestSupplierAnswer(SupplierCase):
         self.env.company.partner_id.tz = self.buyer.tz = 'America/Los_Angeles'
         order = self.send_order(('PADS', 10))
         self.answer(order, 'confirmed', [10], expected_date='2036-12-11')
-        shown = fields.Datetime.context_timestamp(
-            order.with_user(self.buyer).with_context(tz=self.buyer.tz), order.date_planned
-        )
+        shown = fields.Datetime.context_timestamp(order.with_context(tz=self.buyer.tz), order.date_planned)
         self.assertEqual(str(shown.date()), '2036-12-11')
 
     def test_expected_date_moves_receipt(self):

@@ -9,7 +9,7 @@
                 <div class="alert alert-warning mb-0 d-flex align-items-center gap-3" role="status" invisible="not supplier_info">
                     <field name="supplier_info" class="mb-0"/>
                     <button name="action_retry_supplier" type="object" string="Retry" class="btn btn-secondary btn-sm"
-                            invisible="supplier_status not in ('queued', 'error')"/>
+                            invisible="not supplier_can_retry"/>
                     <button name="action_accept_supplier_changes" type="object" string="Accept Supplier Changes"
                             class="btn btn-primary btn-sm" invisible="not supplier_differs"/>
                 </div>

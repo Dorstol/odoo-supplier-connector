@@ -61,6 +61,7 @@ class PurchaseOrder(models.Model):
     supplier_message_ids = fields.One2many('supplier.message', 'order_id', readonly=True)
     supplier_message_count = fields.Integer(compute='_compute_supplier_message_count')
     supplier_info = fields.Char(compute='_compute_supplier_info')
+    supplier_can_retry = fields.Boolean(compute='_compute_supplier_info')
 
     @api.depends('partner_id', 'company_id')
     def _compute_has_supplier_connection(self):
@@ -82,29 +83,57 @@ class PurchaseOrder(models.Model):
     @api.depends(
         'supplier_status',
         'supplier_differs',
+        'state',
+        'supplier_message_ids.state',
         'supplier_message_ids.last_error',
         'supplier_message_ids.next_attempt_at',
     )
     def _compute_supplier_info(self):
+        """One sentence about what the buyer should know or do, and nothing when all is well."""
         _ = self.env._
         for order in self:
-            message = order.supplier_message_ids.filtered(lambda m: m.kind == 'order_send')[:1]
-            if order.supplier_status == 'error':
-                order.supplier_info = _("The supplier did not get this order. %s", message.last_error)
-            elif order.supplier_status == 'queued' and message.last_error:
-                order.supplier_info = _(
-                    "Not sent yet, next attempt at %(time)s. %(error)s",
-                    time=format_datetime(self.env, message.next_attempt_at, dt_format='short'),
-                    error=message.last_error,
-                )
-            elif order.supplier_status == 'queued':
-                order.supplier_info = _("The order is on its way to the supplier.")
+            message = order._get_current_supplier_messages()[:1]
+            cancelling = message.kind == 'order_cancel'
+            order.supplier_can_retry = message.state == 'failed' or (message.state == 'pending' and message.last_error)
+            if message.state == 'failed' and cancelling:
+                info = _("The supplier did not cancel this order. %s", message.last_error)
+            elif message.state == 'failed':
+                info = _("The supplier did not get this order. %s", message.last_error)
+            elif order.supplier_can_retry:
+                values = {
+                    'time': format_datetime(self.env, message.next_attempt_at, dt_format='short'),
+                    'error': message.last_error,
+                }
+                if cancelling:
+                    info = _("Not cancelled at the supplier yet, next attempt at %(time)s. %(error)s", **values)
+                else:
+                    info = _("Not sent yet, next attempt at %(time)s. %(error)s", **values)
+            elif message.state == 'pending' and cancelling:
+                info = _("The cancellation is on its way to the supplier.")
+            elif message.state == 'pending':
+                info = _("The order is on its way to the supplier.")
+            elif order.state != 'purchase':
+                info = False
+            elif order.supplier_status == 'cancelled':
+                info = _("The supplier cancelled this order.")
             elif order.supplier_status == 'rejected' and order.supplier_differs:
-                order.supplier_info = _("The supplier rejected this order: nothing is in stock.")
+                info = _("The supplier rejected this order: nothing is in stock.")
             elif order.supplier_differs:
-                order.supplier_info = _("The supplier confirmed other quantities or prices than this order has.")
+                info = _("The supplier confirmed other quantities or prices than this order has.")
             else:
-                order.supplier_info = False
+                info = False
+            order.supplier_info = info
+
+    def _get_current_supplier_messages(self):
+        """Messages to the supplier about the order as it is now, newest first."""
+        self.ensure_one()
+        messages = self.supplier_message_ids.filtered(
+            lambda message: (
+                message.kind in ('order_send', 'order_cancel') and message.order_key == self.supplier_order_key
+            )
+        )
+        # A message created in this transaction is last in the cache, whatever the model's order says.
+        return messages.sorted('id', reverse=True)
 
     def _find_supplier_connection(self):
         self.ensure_one()
@@ -121,6 +150,44 @@ class PurchaseOrder(models.Model):
         for order in waiting.filtered(lambda order: order.state == 'purchase'):
             order._send_to_supplier()
         return result
+
+    def button_cancel(self):
+        result = super().button_cancel()
+        for order in self:
+            order._cancel_at_supplier()
+        return result
+
+    def button_draft(self):
+        result = super().button_draft()
+        # The order starts over: its next confirmation is a new order for the supplier.
+        self.write(
+            {
+                'supplier_connection_id': False,
+                'supplier_order_key': False,
+                'supplier_order_number': False,
+                'supplier_version': 0,
+                'supplier_status': False,
+                'supplier_tracking_number': False,
+                'supplier_expected_date': False,
+            }
+        )
+        self.order_line.write({'supplier_answered': False, 'supplier_confirmed_qty': 0, 'supplier_confirmed_price': 0})
+        return result
+
+    def _cancel_at_supplier(self):
+        self.ensure_one()
+        if not self.supplier_status or self.supplier_status in ('rejected', 'cancelled'):
+            return
+        unsent = self._get_current_supplier_messages().sudo().filtered(lambda m: m.state in ('pending', 'failed'))
+        never_tried = unsent and not any(unsent.mapped('tried'))
+        unsent.state = 'cancelled'
+        if never_tried:
+            self.supplier_status = 'cancelled'
+            return
+        # After a failed attempt the supplier may still have the order: only the answer could have been lost.
+        self.env['supplier.message']._enqueue(
+            self.supplier_connection_id, 'order_cancel', order_id=self.id, order_key=self.supplier_order_key
+        )
 
     def _send_to_supplier(self):
         self.ensure_one()
@@ -221,8 +288,11 @@ class PurchaseOrder(models.Model):
             self._get_supplier_lines()._set_supplier_date(self._get_noon(expected_date))
         if data['status'] in ('confirmed', 'shipped'):
             self.acknowledged = True
-        if first_answer and self.supplier_differs and self.state == 'purchase':
-            self._notify_buyer_about_differences()
+        if self.state == 'purchase':
+            if data['status'] == 'cancelled':
+                self._notify_buyer(lambda _: _("Supplier cancelled the order"))
+            elif first_answer and self.supplier_differs:
+                self._notify_buyer_about_differences()
         return True
 
     def _get_noon(self, date):
@@ -278,8 +348,11 @@ class PurchaseOrder(models.Model):
 
     def _on_supplier_message_failed(self, message):
         self.ensure_one()
-        self.supplier_status = 'error'
-        self._notify_buyer(lambda _: _("Order was not sent to the supplier"), message.last_error)
+        if message.kind == 'order_cancel':
+            self._notify_buyer(lambda _: _("Order was not cancelled at the supplier"), message.last_error)
+        elif message.kind == 'order_send':
+            self.supplier_status = 'error'
+            self._notify_buyer(lambda _: _("Order was not sent to the supplier"), message.last_error)
 
     def _notify_buyer(self, get_summary, note=''):
         """Give the buyer a task, in the buyer's language."""
@@ -299,4 +372,4 @@ class PurchaseOrder(models.Model):
 
     def action_retry_supplier(self):
         self.ensure_one()
-        self.supplier_message_ids.filtered(lambda message: message.state in ('pending', 'failed')).action_retry()
+        self._get_current_supplier_messages()[:1].action_retry()

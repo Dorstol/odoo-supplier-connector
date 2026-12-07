@@ -74,12 +74,12 @@ class TestQueue(SupplierCase):
         self.assertEqual((broken.supplier_status, good.supplier_status), ('queued', 'received'))
         self.assertIn('bug', broken.supplier_message_ids.last_error)
 
-    def test_database_conflict_is_not_an_attempt(self):
+    def test_database_conflict_is_repeated(self):
         order = self.create_order(('PADS', 1))
         with patch.object(type(order), '_apply_supplier_order', side_effect=SerializationFailure):
             self.run_queue()
         message = self.get_messages('order_send')
-        self.assertEqual((message.state, message.attempts), ('pending', 0))
+        self.assertEqual((message.state, message.attempts), ('pending', 1))
         self.run_queue()
         self.assertEqual((message.state, order.supplier_status), ('done', 'received'))
         self.assertEqual(len(self.supplier.orders), 1)
