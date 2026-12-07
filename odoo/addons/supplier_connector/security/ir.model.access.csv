@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_supplier_connection_user,supplier.connection user,model_supplier_connection,purchase.group_purchase_user,1,0,0,0
+access_supplier_connection_system,supplier.connection settings,model_supplier_connection,base.group_system,1,1,1,1
+access_supplier_message_user,supplier.message user,model_supplier_message,purchase.group_purchase_user,1,0,0,0
+access_supplier_message_system,supplier.message settings,model_supplier_message,base.group_system,1,0,0,0
