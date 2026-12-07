@@ -6,7 +6,7 @@ COMPOSE := docker compose
 ODOO := $(COMPOSE) run --rm --no-deps --entrypoint sh odoo -c
 DB_FLAGS := --db_host "$$HOST" --db_user "$$USER" --db_password "$$PASSWORD"
 
-.PHONY: up down logs init demo test test-api lint reset shell
+.PHONY: up down logs init demo test test-api e2e lint reset shell
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -38,6 +38,19 @@ test:
 test-api:
 	$(COMPOSE) up -d --wait supplier-db
 	cd supplier_api && uv run pytest
+
+# Both systems in their own containers, volumes and ports, next to a running demo. Removed afterwards.
+e2e: export ODOO_PORT := 8075
+e2e: export SUPPLIER_API_PORT := 8076
+e2e: export SUPPLIER_DB_PORT := 5475
+e2e: export CONFIRM_AFTER_SECONDS := 1
+e2e: export SHIP_AFTER_SECONDS := 2
+e2e: export E2E_COMPOSE := docker compose -p supplier-connector-e2e -f docker-compose.yml -f docker-compose.e2e.yml
+e2e:
+	@trap '$$E2E_COMPOSE down -v' EXIT; \
+	$(MAKE) init up COMPOSE="$$E2E_COMPOSE" && \
+	uv run --no-project --python 3.12 --with pytest --with httpx --env-file .env pytest tests/e2e -v || \
+	{ $$E2E_COMPOSE logs --tail 60 odoo supplier-api supplier-worker lossy-proxy; exit 1; }
 
 lint:
 	uvx ruff check .
