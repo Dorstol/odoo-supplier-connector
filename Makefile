@@ -7,8 +7,12 @@ ODOO := $(COMPOSE) run --rm --no-deps --entrypoint sh odoo -c
 # `odoo i18n` reads the connection only from a config file.
 WITH_DB_CONF := cp /etc/odoo/odoo.conf /tmp/odoo.conf && printf "db_host = $$HOST\ndb_user = $$USER\ndb_password = $$PASSWORD\n" >> /tmp/odoo.conf
 DB_FLAGS := --db_host "$$HOST" --db_user "$$USER" --db_password "$$PASSWORD"
+VIDEO := video/odoo-supplier-connector-demo.mp4
+# Part of the video for the README GIF: the order is confirmed, the supplier answers 8 of 10, the buyer accepts.
+GIF_START ?= 33
+GIF_LENGTH ?= 27
 
-.PHONY: up down logs init demo test test-api e2e lint pot reset shell
+.PHONY: up down logs init demo test test-api e2e lint pot screenshots video gif reset shell
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -63,6 +67,20 @@ lint:
 # Regenerates i18n/supplier_connector.pot from the test database: run `make test` first.
 pot:
 	$(ODOO) '$(WITH_DB_CONF) && odoo i18n export -c /tmp/odoo.conf -d $(TEST_DB) supplier_connector'
+
+# Both place orders: run each on a fresh demo (`make demo`).
+screenshots:
+	uv run --no-project video/screenshots.py
+
+# Shipping is sped up, so that the video has no long wait.
+video:
+	SHIP_AFTER_SECONDS=14 $(COMPOSE) up -d --wait supplier-worker
+	uv run --no-project video/record_demo.py
+
+gif:
+	ffmpeg -y -loglevel error -ss $(GIF_START) -t $(GIF_LENGTH) -i $(VIDEO) \
+		-vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=5" \
+		docs/images/demo.gif
 
 reset:
 	$(COMPOSE) down -v

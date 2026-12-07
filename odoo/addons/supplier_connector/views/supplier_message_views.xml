@@ -9,9 +9,9 @@
                     <button name="action_retry" type="object" string="Retry"/>
                 </header>
                 <field name="create_date" string="Date"/>
-                <field name="kind"/>
+                <field name="kind" width="170px"/>
                 <field name="order_id"/>
-                <field name="connection_id" optional="show"/>
+                <field name="connection_id" width="120px" optional="show"/>
                 <field name="attempts"/>
                 <field name="next_attempt_at" invisible="state != 'pending'"/>
                 <field name="note" optional="show"/>

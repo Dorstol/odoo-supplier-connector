@@ -1,0 +1,15 @@
+<section class="oe_container">
+    <div class="oe_row">
+        <h2 class="oe_slogan">Supplier Connector</h2>
+        <h3 class="oe_slogan">Purchase orders go to the supplier's API by themselves. Prices, stock and order status come back.</h3>
+        <ul>
+            <li>Confirming a purchase order puts it into a queue. If the supplier is down, Odoo tries again for about 16 hours, and the buyer can keep working.</li>
+            <li>A repeated request never creates a second order at the supplier.</li>
+            <li>The supplier's answer is shown next to the order: confirmed quantities, prices and the delivery date. One click accepts the changes and updates the receipt.</li>
+            <li>Shipping status and tracking number arrive by signed webhook, with an hourly check in case a webhook is lost.</li>
+            <li>Vendor prices, lead times and stock are updated from the supplier's catalog every 30 minutes.</li>
+            <li>A journal of everything sent and received, with a Retry button.</li>
+        </ul>
+        <p>Depends on: Purchase, Inventory. Odoo 19.0 Community. The API client is one small file, made to be replaced for your supplier.</p>
+    </div>
+</section>
