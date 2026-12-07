@@ -51,7 +51,7 @@ class TestSupplierAnswer(SupplierCase):
         self.assertTrue(order.supplier_info)
         activity = self.get_activities(order)
         self.assertEqual(len(activity), 1)
-        self.assertIn('Part PADS', activity.note)
+        self.assertIn('Part PADS: 10 × $&nbsp;42.90 → 8 × $&nbsp;42.90', activity.note)
         self.assertNotIn('Part FILTER', activity.note)
         self.assertIn(order, order.search([('supplier_differs', '=', True)]))
 

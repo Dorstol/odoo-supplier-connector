@@ -27,7 +27,7 @@ class TestQueue(SupplierCase):
                 self.assertEqual((message.state, message.attempts), ('pending', attempt))
                 self.assertEqual(message.next_attempt_at, now + timedelta(minutes=minutes))
                 self.assertEqual(order.supplier_status, 'queued')
-                self.assertIn('refused', order.supplier_info)
+                self.assertIn('Could not connect', order.supplier_info)
             now += timedelta(minutes=minutes)
             with freeze_time(now - timedelta(seconds=1)):
                 self.run_queue()

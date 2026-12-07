@@ -8,7 +8,7 @@ from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_compare, format_datetime
+from odoo.tools import float_compare, format_amount, format_datetime
 
 from ..api_client import SupplierError
 
@@ -23,7 +23,9 @@ class PurchaseOrder(models.Model):
 
     has_supplier_connection = fields.Boolean(compute='_compute_has_supplier_connection')
     send_to_supplier = fields.Boolean(
-        default=True, help="Send the order through the supplier's API. Turn off if you order by phone or email."
+        string="Send to Supplier",
+        default=True,
+        help="Send the order through the supplier's API. Turn off if you order by phone or email.",
     )
     supplier_connection_id = fields.Many2one(
         'supplier.connection', readonly=True, copy=False, index='btree_not_null', ondelete='restrict'
@@ -119,7 +121,7 @@ class PurchaseOrder(models.Model):
             elif order.supplier_status == 'rejected' and order.supplier_differs:
                 info = _("The supplier rejected this order: nothing is in stock.")
             elif order.supplier_differs:
-                info = _("The supplier confirmed other quantities or prices than this order has.")
+                info = _("The supplier has other quantities or prices than this order.")
             else:
                 info = False
             order.supplier_info = info
@@ -303,8 +305,10 @@ class PurchaseOrder(models.Model):
     def _notify_buyer_about_differences(self):
         rejected = self.supplier_status == 'rejected'
         changes = Markup("<br/>").join(
-            f"{line.product_id.display_name}: {line.product_qty:g} × {line.price_unit_discounted:g} → "
-            f"{line.supplier_confirmed_qty:g} × {line.supplier_confirmed_price:g}"
+            f"{line.product_id.display_name}: "
+            f"{line.product_qty:g} × {format_amount(self.env, line.price_unit_discounted, self.currency_id)} → "
+            f"{line.supplier_confirmed_qty:g} × "
+            f"{format_amount(self.env, line.supplier_confirmed_price, self.currency_id)}"
             for line in self.order_line.filtered('supplier_differs')
         )
         self.supplier_activity_id = self._notify_buyer(

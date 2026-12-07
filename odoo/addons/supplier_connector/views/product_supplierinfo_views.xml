@@ -10,7 +10,7 @@
             </field>
             <field name="delay" position="after">
                 <field name="supplier_connection_id" column_invisible="True"/>
-                <field name="supplier_stock" string="Vendor Stock" optional="show"
+                <field name="supplier_stock" string="Vendor Stock" width="100px" optional="show"
                        invisible="not supplier_connection_id"/>
             </field>
         </field>

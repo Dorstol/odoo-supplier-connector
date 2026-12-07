@@ -57,6 +57,16 @@ class TestConnection(SupplierCase):
             SupplierClient(BASE_URL, API_KEY).get_order('key')
         return caught.exception
 
+    def test_outage_message_has_no_technical_details(self):
+        for failure, message in (
+            (RequestsConnectionError('HTTPConnectionPool'), "Could not connect to the supplier (ConnectionError)"),
+            (ReadTimeout('HTTPConnectionPool'), "The supplier did not answer in time"),
+        ):
+            self.supplier.failures = [failure]
+            with self.subTest(message), self.assertRaises(SupplierError) as caught:
+                self.connection._get_client().get_products(None, 1, 0)
+            self.assertEqual(str(caught.exception), message)
+
     def test_timeout_500_429_and_bad_json_are_temporary(self):
         for failure in (RequestsConnectionError('refused'), ReadTimeout('slow'), 500, 503, 429, '<html>', '[]'):
             with self.subTest(failure=failure):

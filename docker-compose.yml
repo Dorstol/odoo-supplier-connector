@@ -42,6 +42,10 @@ services:
       HOST: db
       USER: odoo
       PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Read once, when supplier_connector_demo is installed.
+      SUPPLIER_API_URL: http://supplier-api:8000
+      SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:?set SUPPLIER_API_KEY in .env}
+      SUPPLIER_WEBHOOK_SECRET: ${SUPPLIER_WEBHOOK_SECRET:?set SUPPLIER_WEBHOOK_SECRET in .env}
     volumes:
       - ./odoo/config:/etc/odoo
       - ./odoo/addons:/mnt/extra-addons

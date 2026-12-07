@@ -120,7 +120,7 @@ class TestCatalogSync(SupplierCase):
         self.assertFalse(self.connection.last_sync_at)
         message = self.get_messages('catalog_sync')
         self.assertEqual((message.state, message.attempts), ('failed', 1))
-        self.assertIn('refused', message.last_error)
+        self.assertIn('Could not connect', message.last_error)
 
         self.sync()
         self.assertEqual(self.get_messages('catalog_sync'), message)

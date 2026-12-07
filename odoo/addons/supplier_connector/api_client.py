@@ -1,7 +1,11 @@
 """HTTP client for the supplier's API. The only supplier-specific code: replace it to connect another supplier."""
 
+import logging
+
 import requests
-from requests.exceptions import InvalidSchema, InvalidURL, MissingSchema, RequestException
+from requests.exceptions import InvalidSchema, InvalidURL, MissingSchema, ReadTimeout, RequestException
+
+_logger = logging.getLogger(__name__)
 
 TIMEOUT = (5, 15)  # seconds to connect, to wait for an answer
 
@@ -51,7 +55,12 @@ class SupplierClient:
         except (InvalidSchema, InvalidURL, MissingSchema) as error:
             raise SupplierError(str(error), temporary=False) from error
         except RequestException as error:
-            raise SupplierError(f"Supplier is unavailable: {error}", temporary=True) from error
+            # Buyers see the message on the order, so the technical details go to the log.
+            _logger.info("%s %s failed: %s", method, path, error)
+            message = f"Could not connect to the supplier ({type(error).__name__})"
+            if isinstance(error, ReadTimeout):
+                message = "The supplier did not answer in time"
+            raise SupplierError(message, temporary=True) from error
         status = response.status_code
         try:
             data = response.json()

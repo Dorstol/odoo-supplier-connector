@@ -25,11 +25,11 @@
                 </button>
             </div>
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
-                <field name="supplier_stock" optional="show" invisible="display_type or product_type != 'consu'"
+                <field name="supplier_stock" width="90px" optional="show" invisible="display_type or product_type != 'consu'"
                        column_invisible="not parent.has_supplier_connection or parent.state == 'purchase'"
                        decoration-danger="supplier_stock &lt; product_qty"/>
                 <field name="supplier_answered" column_invisible="True"/>
-                <field name="supplier_confirmed_qty" invisible="not supplier_answered"
+                <field name="supplier_confirmed_qty" width="80px" invisible="not supplier_answered"
                        column_invisible="parent.supplier_status not in ('confirmed', 'shipped', 'rejected')"
                        decoration-danger="supplier_confirmed_qty != product_qty"/>
             </xpath>
@@ -56,6 +56,20 @@
         <field name="name">purchase.order.list.supplier_connector</field>
         <field name="model">purchase.order</field>
         <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="supplier_status" widget="badge" optional="show"
+                       decoration-info="supplier_status in ('queued', 'received')"
+                       decoration-success="supplier_status in ('confirmed', 'shipped')"
+                       decoration-danger="supplier_status in ('error', 'rejected')"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_kpis_list" model="ir.ui.view">
+        <field name="name">purchase.order.kpis.list.supplier_connector</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
         <field name="arch" type="xml">
             <field name="partner_id" position="after">
                 <field name="supplier_status" widget="badge" optional="show"
