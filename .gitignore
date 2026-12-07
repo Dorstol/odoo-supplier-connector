@@ -1,0 +1,38 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Odoo runtime
+*.log
+filestore/
+sessions/
+
+# Database dumps
+*.dump
+*.sql
+!odoo/addons/*/data/neutralize.sql
+*.zip
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Rendered videos
+*.mp4
+
+# Planning notes
+docs/superpowers/
+
+# Video frames extracted for review
+video/frames/
+
+.superpowers/
