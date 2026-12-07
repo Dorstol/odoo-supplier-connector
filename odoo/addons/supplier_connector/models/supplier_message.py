@@ -1,11 +1,29 @@
-from odoo import api, fields, models
+import json
+import logging
+from datetime import timedelta
 
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
+
+from ..api_client import SupplierError
+
+_logger = logging.getLogger(__name__)
+
+# Minutes to wait after the 1st, 2nd, ... failed attempt: 10 attempts in about 16 hours.
+RETRY_MINUTES = [1, 2, 5, 15, 30, 60, 120, 240, 480]
+KEEP_DAYS = 90
 # How many SKUs to name in a journal note.
 MAX_LISTED = 20
 
 
 class SupplierMessage(models.Model):
-    """Everything exchanged with suppliers."""
+    """Everything exchanged with suppliers: a queue of work to do and a journal of what was done.
+
+    A message is saved in the same transaction as the change that caused it, for example the confirmation of a
+    purchase order. So there is no confirmed order without a message, and no message about an order that was
+    rolled back. A scheduled action then does the slow and unreliable part, talking to the supplier.
+    """
 
     _name = 'supplier.message'
     _description = "Supplier Message"
@@ -13,12 +31,24 @@ class SupplierMessage(models.Model):
 
     connection_id = fields.Many2one('supplier.connection', required=True, readonly=True, index=True, ondelete='cascade')
     company_id = fields.Many2one(related='connection_id.company_id', store=True)
-    kind = fields.Selection([('catalog_sync', "Catalog sync")], required=True, readonly=True)
+    order_id = fields.Many2one('purchase.order', readonly=True, index='btree_not_null', ondelete='set null')
+    # The order's key when the message was made. The order gets a new key if it is cancelled and confirmed again.
+    order_key = fields.Char(readonly=True)
+    kind = fields.Selection(
+        [
+            ('order_send', "Send order"),
+            ('catalog_sync', "Catalog sync"),
+        ],
+        required=True,
+        readonly=True,
+    )
     state = fields.Selection(
         [
             ('pending', "Pending"),
             ('done', "Done"),
             ('failed', "Failed"),
+            ('ignored', "Ignored"),
+            ('cancelled', "Cancelled"),
         ],
         required=True,
         readonly=True,
@@ -26,14 +56,104 @@ class SupplierMessage(models.Model):
         index=True,
     )
     attempts = fields.Integer(readonly=True)
+    next_attempt_at = fields.Datetime(string="Next Attempt", readonly=True)
     last_error = fields.Text(readonly=True)
     note = fields.Text(readonly=True)
+    request_body = fields.Text(string="Request", readonly=True)
+    response_body = fields.Text(string="Response", readonly=True)
 
-    @api.depends('kind')
+    @api.depends('kind', 'order_id.name')
     def _compute_display_name(self):
         kinds = dict(self._fields['kind']._description_selection(self.env))
         for message in self:
-            message.display_name = kinds.get(message.kind)
+            message.display_name = ' '.join(filter(None, [kinds.get(message.kind), message.order_id.name]))
+
+    @api.model
+    def _enqueue(self, connection, kind, **values):
+        now = fields.Datetime.now()
+        self._trigger_queue(now)
+        return self.sudo().create({'connection_id': connection.id, 'kind': kind, 'next_attempt_at': now, **values})
+
+    @api.model
+    def _trigger_queue(self, at):
+        self.env.ref('supplier_connector.ir_cron_process_queue').sudo()._trigger(at)
+
+    @api.model
+    def _process_queue(self):
+        """Process due messages, oldest first, and save the result of each before the next one."""
+        due = self.search(
+            [
+                ('state', '=', 'pending'),
+                ('next_attempt_at', '<=', fields.Datetime.now()),
+                ('connection_id.active', '=', True),
+            ],
+            order='id',
+        )
+        # Start each message in a fresh transaction, so that the lock below sees what users have just changed.
+        self.env['ir.cron']._commit_progress(remaining=len(due))
+        for index, message in enumerate(due, start=1):
+            # Skips a message that a user is changing right now, for example by cancelling the order.
+            if message.try_lock_for_update() and message.state == 'pending' and message.connection_id.active:
+                message._process()
+            if not self.env['ir.cron']._commit_progress(1, remaining=len(due) - index):
+                break
+
+    def _process(self):
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                values = getattr(self, f'_process_{self.kind}')()
+        except SupplierError as error:
+            self._register_failure(str(error), temporary=error.temporary)
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY as error:
+            # Someone changed the same order at the same moment. The supplier may already have our request, but
+            # repeating it is safe: the order key is the same.
+            _logger.info("Supplier message %s will be repeated: %s", self.id, error)
+            self.env.cr.rollback()
+            self._trigger_queue(fields.Datetime.now() + timedelta(minutes=1))
+        except Exception as error:  # noqa: BLE001 - one broken message must not stop the queue
+            _logger.exception("Supplier message %s failed", self.id)
+            self._register_failure(f"{type(error).__name__}: {error}", temporary=True)
+        else:
+            self.write({'state': 'done', 'attempts': self.attempts + 1, 'last_error': False, **values})
+
+    def _register_failure(self, error, *, temporary):
+        attempts = self.attempts + 1
+        values = {'attempts': attempts, 'last_error': error}
+        if temporary and attempts <= len(RETRY_MINUTES):
+            next_attempt_at = fields.Datetime.now() + timedelta(minutes=RETRY_MINUTES[attempts - 1])
+            self.write({**values, 'next_attempt_at': next_attempt_at})
+            self._trigger_queue(next_attempt_at)
+        else:
+            self.write({**values, 'state': 'failed'})
+            if self.order_id:
+                self.order_id._on_supplier_message_failed(self)
+
+    def _process_order_send(self):
+        data = self.connection_id._get_client().create_order(json.loads(self.request_body))
+        self.order_id._apply_supplier_order(data)
+        return {'response_body': json.dumps(data, indent=2)}
+
+    def action_retry(self):
+        """Try again now. For a failed message the attempts start over."""
+        self.check_access('read')
+        for message in self.sudo():
+            if message.state not in ('pending', 'failed') or message.kind == 'catalog_sync':
+                raise UserError(self.env._("There is nothing to retry."))
+            values = {'next_attempt_at': fields.Datetime.now()}
+            if message.state == 'failed':
+                values.update(state='pending', attempts=0)
+            if message.kind == 'order_send':
+                # Take the order as it is now: the reason of the failure was probably fixed there.
+                values['request_body'] = json.dumps(message.order_id._prepare_supplier_order(), indent=2)
+                message.order_id.supplier_status = 'queued'
+            message.write(values)
+        self._trigger_queue(fields.Datetime.now())
+
+    @api.autovacuum
+    def _gc_messages(self):
+        limit = fields.Datetime.now() - timedelta(days=KEEP_DAYS)
+        self.search([('state', 'in', ('done', 'ignored', 'cancelled')), ('write_date', '<', limit)]).unlink()
 
     @api.model
     def _log_sync(self, connection, result, error):

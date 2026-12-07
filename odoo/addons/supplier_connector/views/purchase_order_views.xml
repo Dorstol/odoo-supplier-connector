@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_view_form" model="ir.ui.view">
+        <field name="name">purchase.order.form.supplier_connector</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="after">
+                <div class="alert alert-warning mb-0 d-flex align-items-center gap-3" role="status" invisible="not supplier_info">
+                    <field name="supplier_info" class="mb-0"/>
+                    <button name="action_retry_supplier" type="object" string="Retry" class="btn btn-secondary btn-sm"
+                            invisible="supplier_status not in ('queued', 'error')"/>
+                </div>
+            </xpath>
+            <div name="button_box" position="inside">
+                <button name="action_view_supplier_messages" type="object" class="oe_stat_button" icon="fa-exchange"
+                        invisible="not supplier_message_count">
+                    <field name="supplier_message_count" widget="statinfo" string="Messages"/>
+                </button>
+            </div>
+            <field name="partner_ref" position="after">
+                <field name="has_supplier_connection" invisible="1"/>
+                <field name="send_to_supplier" invisible="not has_supplier_connection or supplier_status"
+                       readonly="state not in ('draft', 'sent', 'to approve')"/>
+                <field name="supplier_status" widget="badge" invisible="not supplier_status"
+                       decoration-info="supplier_status in ('queued', 'received')"
+                       decoration-success="supplier_status in ('confirmed', 'shipped')"
+                       decoration-danger="supplier_status in ('error', 'rejected')"/>
+                <field name="supplier_order_number" invisible="not supplier_order_number"/>
+                <field name="supplier_tracking_number" invisible="not supplier_tracking_number"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_list" model="ir.ui.view">
+        <field name="name">purchase.order.list.supplier_connector</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="supplier_status" widget="badge" optional="show"
+                       decoration-info="supplier_status in ('queued', 'received')"
+                       decoration-success="supplier_status in ('confirmed', 'shipped')"
+                       decoration-danger="supplier_status in ('error', 'rejected')"/>
+            </field>
+        </field>
+    </record>
+</odoo>

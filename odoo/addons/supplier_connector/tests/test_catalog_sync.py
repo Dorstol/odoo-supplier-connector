@@ -1,7 +1,8 @@
+from requests.exceptions import ConnectionError as RequestsConnectionError
+
 from odoo.exceptions import AccessError
 from odoo.fields import Command
 from odoo.tests import tagged
-from requests.exceptions import ConnectionError as RequestsConnectionError
 
 from .common import SupplierCase
 

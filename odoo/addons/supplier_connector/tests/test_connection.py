@@ -1,9 +1,10 @@
-from odoo.exceptions import AccessError, UserError
-from odoo.tests import tagged
-from odoo.tools import file_open, mute_logger
 from psycopg2 import IntegrityError
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ReadTimeout
+
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import tagged
+from odoo.tools import file_open, mute_logger
 
 from ..api_client import SupplierClient, SupplierError
 from .common import API_KEY, BASE_URL, SupplierCase

@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
 import requests
+
+from odoo.fields import Command
 from odoo.tests import TransactionCase
 
 BASE_URL = 'http://supplier.test'
@@ -163,6 +165,43 @@ class SupplierMixin:
         """Run a scheduled action the way the server does: own cursor, real commits (undone after the test)."""
         with self.enter_registry_test_mode():
             self.env.ref(f'supplier_connector.{name}').method_direct_trigger()
+
+    def run_queue(self):
+        self.run_cron('ir_cron_process_queue')
+
+    def create_order(self, *lines, confirm=True, **values):
+        """A purchase order by the buyer. Each line is (SKU, quantity) or (SKU, quantity, line values)."""
+        order_lines = []
+        for sku, quantity, *line_values in lines:
+            product = self.get_product(sku)
+            order_lines.append(
+                Command.create({'product_id': product.id, 'product_qty': quantity, **(line_values or [{}])[0]})
+            )
+        order = self.env['purchase.order'].create(
+            {'partner_id': self.vendor.id, 'user_id': self.buyer.id, 'order_line': order_lines, **values}
+        )
+        if confirm:
+            order.button_confirm()
+        return order
+
+    def get_product(self, sku):
+        """The Odoo product with this vendor code; made on first use, together with the supplier's one."""
+        line = self.env['product.supplierinfo'].search(
+            [('partner_id', '=', self.vendor.id), ('product_code', '=', sku)], limit=1
+        )
+        if not line:
+            if sku not in [product['sku'] for product in self.supplier.products]:
+                self.supplier.add_product(sku)
+            values = {'partner_id': self.vendor.id, 'product_code': sku, 'price': 42.9}
+            line = (
+                self.env['product.product']
+                .create({'name': f'Part {sku}', 'is_storable': True, 'seller_ids': [Command.create(values)]})
+                .seller_ids
+            )
+        return line.product_tmpl_id.product_variant_id
+
+    def get_activities(self, order):
+        return order.activity_ids.filtered(lambda activity: activity.user_id == self.buyer)
 
     def get_messages(self, kind):
         return self.env['supplier.message'].search([('kind', '=', kind)], order='id')

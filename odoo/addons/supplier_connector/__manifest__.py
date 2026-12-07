@@ -11,6 +11,7 @@
         'views/supplier_message_views.xml',
         'views/supplier_connection_views.xml',
         'views/product_supplierinfo_views.xml',
+        'views/purchase_order_views.xml',
     ],
     'author': 'Oleh Sofronov',
     'website': 'https://github.com/Dorstol/odoo-supplier-connector',

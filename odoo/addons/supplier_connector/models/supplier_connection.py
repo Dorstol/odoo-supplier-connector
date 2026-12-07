@@ -2,9 +2,8 @@ import secrets
 import uuid
 from datetime import UTC, timedelta
 
-from odoo.exceptions import AccessError, UserError, ValidationError
-
 from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..api_client import SupplierClient, SupplierError
 
