@@ -34,10 +34,12 @@ class SupplierMessage(models.Model):
     order_id = fields.Many2one('purchase.order', readonly=True, index='btree_not_null', ondelete='set null')
     # The order's key when the message was made. The order gets a new key if it is cancelled and confirmed again.
     order_key = fields.Char(readonly=True)
+    event_id = fields.Char(readonly=True, help="The supplier's ID of a webhook event, the same when it is sent again.")
     kind = fields.Selection(
         [
             ('order_send', "Send order"),
             ('order_cancel', "Cancel order"),
+            ('webhook', "Update from supplier"),
             ('catalog_sync', "Catalog sync"),
         ],
         required=True,
@@ -65,6 +67,8 @@ class SupplierMessage(models.Model):
     request_body = fields.Text(string="Request", readonly=True)
     response_body = fields.Text(string="Response", readonly=True)
 
+    _unique_event = models.UniqueIndex('(connection_id, event_id) WHERE event_id IS NOT NULL')
+
     @api.depends('kind', 'order_id.name')
     def _compute_display_name(self):
         kinds = dict(self._fields['kind']._description_selection(self.env))
@@ -76,6 +80,15 @@ class SupplierMessage(models.Model):
         now = fields.Datetime.now()
         self._trigger_queue(now)
         return self.sudo().create({'connection_id': connection.id, 'kind': kind, 'next_attempt_at': now, **values})
+
+    @api.model
+    def _save_event(self, connection, event_id, order_key, event):
+        """Queue a webhook event once. If two copies come at the same moment, the unique index refuses one of them;
+        the supplier then sends it again and finds it saved.
+        """
+        if not self.sudo().search_count([('connection_id', '=', connection.id), ('event_id', '=', event_id)], limit=1):
+            body = json.dumps(event, indent=2)
+            self._enqueue(connection, 'webhook', event_id=event_id, order_key=order_key, request_body=body)
 
     @api.model
     def _trigger_queue(self, at):
@@ -192,6 +205,17 @@ class SupplierMessage(models.Model):
         if is_current:
             order._apply_supplier_order(data)
         return {'response_body': json.dumps(data, indent=2)}
+
+    def _process_webhook(self):
+        order = self.env['purchase.order'].search(
+            [('supplier_order_key', '=', self.order_key), ('supplier_connection_id', '=', self.connection_id.id)]
+        )
+        if not order:
+            return {'state': 'ignored', 'note': self.env._("No purchase order waits for this update.")}
+        if not order._apply_supplier_order(json.loads(self.request_body)['order']):
+            note = self.env._("The purchase order already has this or a newer update.")
+            return {'state': 'ignored', 'order_id': order.id, 'note': note}
+        return {'order_id': order.id}
 
     def action_retry(self):
         """Try again now. For a failed message the attempts start over."""
