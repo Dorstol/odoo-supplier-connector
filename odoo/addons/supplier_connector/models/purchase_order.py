@@ -1,11 +1,21 @@
 import json
+import logging
 import uuid
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import float_compare, format_datetime
+
+from ..api_client import SupplierError
+
+_logger = logging.getLogger(__name__)
+
+# The supplier has told what it will deliver.
+ANSWERED = ('confirmed', 'shipped', 'rejected')
 
 
 class PurchaseOrder(models.Model):
@@ -41,6 +51,13 @@ class PurchaseOrder(models.Model):
         index='btree_not_null',
     )
     supplier_tracking_number = fields.Char(string="Tracking Number", readonly=True, copy=False)
+    supplier_expected_date = fields.Date(readonly=True, copy=False)
+    supplier_updated_at = fields.Datetime(readonly=True, copy=False)
+    supplier_differs = fields.Boolean(
+        string="Differs from Supplier", compute='_compute_supplier_differs', store=True, copy=False
+    )
+    # The open task about differences, closed when the buyer accepts them.
+    supplier_activity_id = fields.Many2one('mail.activity', readonly=True, copy=False, ondelete='set null')
     supplier_message_ids = fields.One2many('supplier.message', 'order_id', readonly=True)
     supplier_message_count = fields.Integer(compute='_compute_supplier_message_count')
     supplier_info = fields.Char(compute='_compute_supplier_info')
@@ -55,7 +72,19 @@ class PurchaseOrder(models.Model):
         for order in self:
             order.supplier_message_count = len(order.supplier_message_ids)
 
-    @api.depends('supplier_status', 'supplier_message_ids.last_error', 'supplier_message_ids.next_attempt_at')
+    @api.depends('supplier_status', 'order_line.supplier_differs')
+    def _compute_supplier_differs(self):
+        for order in self:
+            order.supplier_differs = order.supplier_status in ANSWERED and any(
+                order.order_line.mapped('supplier_differs')
+            )
+
+    @api.depends(
+        'supplier_status',
+        'supplier_differs',
+        'supplier_message_ids.last_error',
+        'supplier_message_ids.next_attempt_at',
+    )
     def _compute_supplier_info(self):
         _ = self.env._
         for order in self:
@@ -70,6 +99,10 @@ class PurchaseOrder(models.Model):
                 )
             elif order.supplier_status == 'queued':
                 order.supplier_info = _("The order is on its way to the supplier.")
+            elif order.supplier_status == 'rejected' and order.supplier_differs:
+                order.supplier_info = _("The supplier rejected this order: nothing is in stock.")
+            elif order.supplier_differs:
+                order.supplier_info = _("The supplier confirmed other quantities or prices than this order has.")
             else:
                 order.supplier_info = False
 
@@ -160,14 +193,88 @@ class PurchaseOrder(models.Model):
         }
 
     def _apply_supplier_order(self, data):
+        """Save the supplier's view of the order. Return False if it is not newer than what we have.
+
+        The same data comes as the answer to our request, by webhook and from the hourly check, in any order and
+        more than once. The version tells which one is the latest.
+        """
         self.ensure_one()
+        self.supplier_updated_at = fields.Datetime.now()
+        if data['version'] <= self.supplier_version:
+            return False
+        first_answer = self.supplier_status not in ANSWERED and data['status'] in ANSWERED
+        lines = {str(line.id): line for line in self.order_line}
+        for item in data['lines']:
+            if item['line_ref'] in lines and item['confirmed_quantity'] is not None:
+                lines[item['line_ref']]._apply_supplier_line(item)
         self.write(
             {
                 'supplier_order_number': data['number'],
                 'supplier_status': data['status'],
                 'supplier_version': data['version'],
+                'supplier_tracking_number': data['tracking_number'],
             }
         )
+        expected_date = fields.Date.to_date(data['expected_date'])
+        if expected_date and expected_date != self.supplier_expected_date:
+            self.supplier_expected_date = expected_date
+            self._get_supplier_lines()._set_supplier_date(self._get_noon(expected_date))
+        if data['status'] in ('confirmed', 'shipped'):
+            self.acknowledged = True
+        if first_answer and self.supplier_differs and self.state == 'purchase':
+            self._notify_buyer_about_differences()
+        return True
+
+    def _get_noon(self, date):
+        """Noon in the company's time zone, so that everyone nearby sees the same day."""
+        timezone = ZoneInfo(self.company_id.partner_id.tz or 'UTC')
+        return datetime.combine(date, time(12), timezone).astimezone(UTC).replace(tzinfo=None)
+
+    def _notify_buyer_about_differences(self):
+        rejected = self.supplier_status == 'rejected'
+        changes = Markup("<br/>").join(
+            f"{line.product_id.display_name}: {line.product_qty:g} × {line.price_unit_discounted:g} → "
+            f"{line.supplier_confirmed_qty:g} × {line.supplier_confirmed_price:g}"
+            for line in self.order_line.filtered('supplier_differs')
+        )
+        self.supplier_activity_id = self._notify_buyer(
+            lambda _: _("Supplier rejected the order") if rejected else _("Supplier changed the order"), changes
+        )
+
+    def action_accept_supplier_changes(self):
+        """Make the order say what the supplier will deliver; the receipt follows."""
+        for order in self.filtered('supplier_differs'):
+            order.order_line.filtered('supplier_differs')._accept_supplier_line()
+            order.supplier_activity_id.action_feedback()
+
+    def action_refresh_supplier_order(self):
+        self.ensure_one()
+        try:
+            data = self.supplier_connection_id._get_client().get_order(self.supplier_order_key)
+        except SupplierError as error:
+            raise UserError(str(error)) from error
+        self._apply_supplier_order(data)
+
+    @api.model
+    def _cron_check_open_orders(self):
+        """Ask about orders the supplier has been silent about for an hour: its webhooks may have been lost."""
+        orders = self.search(
+            [
+                ('supplier_status', 'in', ('received', 'confirmed')),
+                ('supplier_updated_at', '<=', fields.Datetime.now() - timedelta(hours=1)),
+                ('supplier_connection_id.active', '=', True),
+                ('state', '=', 'purchase'),
+            ],
+            order='supplier_updated_at, id',
+        )
+        for index, order in enumerate(orders, start=1):
+            try:
+                with self.env.cr.savepoint():
+                    order.action_refresh_supplier_order()
+            except UserError as error:
+                _logger.info("Could not check %s at the supplier: %s", order.name, error)
+            if not self.env['ir.cron']._commit_progress(1, remaining=len(orders) - index):
+                break
 
     def _on_supplier_message_failed(self, message):
         self.ensure_one()
@@ -178,7 +285,7 @@ class PurchaseOrder(models.Model):
         """Give the buyer a task, in the buyer's language."""
         self.ensure_one()
         user = self.user_id or self.supplier_connection_id.sudo().user_id or self.env.user
-        self.activity_schedule(
+        return self.activity_schedule(
             'mail.mail_activity_data_warning',
             user_id=user.id,
             summary=get_summary(self.with_context(lang=user.lang).env._),

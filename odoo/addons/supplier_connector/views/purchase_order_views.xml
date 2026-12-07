@@ -10,7 +10,13 @@
                     <field name="supplier_info" class="mb-0"/>
                     <button name="action_retry_supplier" type="object" string="Retry" class="btn btn-secondary btn-sm"
                             invisible="supplier_status not in ('queued', 'error')"/>
+                    <button name="action_accept_supplier_changes" type="object" string="Accept Supplier Changes"
+                            class="btn btn-primary btn-sm" invisible="not supplier_differs"/>
                 </div>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_refresh_supplier_order" type="object" string="Refresh from Supplier"
+                        invisible="supplier_status not in ('received', 'confirmed', 'shipped')"/>
             </xpath>
             <div name="button_box" position="inside">
                 <button name="action_view_supplier_messages" type="object" class="oe_stat_button" icon="fa-exchange"
@@ -18,7 +24,21 @@
                     <field name="supplier_message_count" widget="statinfo" string="Messages"/>
                 </button>
             </div>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
+                <field name="supplier_stock" optional="show" invisible="display_type or product_type != 'consu'"
+                       column_invisible="not parent.has_supplier_connection or parent.state == 'purchase'"
+                       decoration-danger="supplier_stock &lt; product_qty"/>
+                <field name="supplier_answered" column_invisible="True"/>
+                <field name="supplier_confirmed_qty" invisible="not supplier_answered"
+                       column_invisible="parent.supplier_status not in ('confirmed', 'shipped', 'rejected')"
+                       decoration-danger="supplier_confirmed_qty != product_qty"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="after">
+                <field name="supplier_confirmed_price" invisible="not supplier_answered"
+                       column_invisible="parent.supplier_status not in ('confirmed', 'shipped', 'rejected') or not parent.supplier_differs"/>
+            </xpath>
             <field name="partner_ref" position="after">
+                <field name="supplier_differs" invisible="1"/>
                 <field name="has_supplier_connection" invisible="1"/>
                 <field name="send_to_supplier" invisible="not has_supplier_connection or supplier_status"
                        readonly="state not in ('draft', 'sent', 'to approve')"/>
@@ -43,6 +63,20 @@
                        decoration-success="supplier_status in ('confirmed', 'shipped')"
                        decoration-danger="supplier_status in ('error', 'rejected')"/>
             </field>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_search" model="ir.ui.view">
+        <field name="name">purchase.order.search.supplier_connector</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="supplier_differs" string="Differs from Supplier" domain="[('supplier_differs', '=', True)]"/>
+                <filter name="supplier_error" string="Not Sent to Supplier"
+                        domain="[('supplier_status', 'in', ('queued', 'error'))]"/>
+            </xpath>
         </field>
     </record>
 </odoo>

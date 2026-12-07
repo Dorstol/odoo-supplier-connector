@@ -10,6 +10,15 @@
         <field name="interval_type">minutes</field>
     </record>
 
+    <record id="ir_cron_check_open_orders" model="ir.cron">
+        <field name="name">Supplier Connector: check open orders</field>
+        <field name="model_id" ref="purchase.model_purchase_order"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_check_open_orders()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
+
     <record id="ir_cron_sync_catalogs" model="ir.cron">
         <field name="name">Supplier Connector: sync catalogs</field>
         <field name="model_id" ref="model_supplier_connection"/>

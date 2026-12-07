@@ -130,7 +130,15 @@ class SupplierMessage(models.Model):
                 self.order_id._on_supplier_message_failed(self)
 
     def _process_order_send(self):
-        data = self.connection_id._get_client().create_order(json.loads(self.request_body))
+        client = self.connection_id._get_client()
+        try:
+            data = client.create_order(json.loads(self.request_body))
+        except SupplierError as error:
+            if error.status != 409:
+                raise
+            # The supplier got an earlier attempt, and the order was edited since. What it has is what counts:
+            # take it, and the order will show the difference.
+            data = client.get_order(self.order_key)
         self.order_id._apply_supplier_order(data)
         return {'response_body': json.dumps(data, indent=2)}
 
