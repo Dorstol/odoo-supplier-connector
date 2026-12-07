@@ -10,10 +10,11 @@ from alembic import context
 from src.core.config import settings
 from src.core.database import Base
 from src.modules.clients.models import Client
+from src.modules.orders.models import Order
 from src.modules.products.models import Product
 
 # Importing a model adds its table to Base.metadata.
-MODELS = (Client, Product)
+MODELS = (Client, Order, Product)
 
 
 def run_migrations(connection: Connection) -> None:

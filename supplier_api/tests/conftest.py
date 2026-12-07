@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
 from decimal import Decimal
+from typing import Any
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -18,6 +20,8 @@ from src.core.security import hash_key
 from src.main import create_app
 from src.modules.clients.models import Client
 from src.modules.clients.repository import ClientRepository
+from src.modules.orders.dependencies import build_order_service
+from src.modules.orders.service import OrderService
 from src.modules.products.models import Product
 from src.modules.products.repository import ProductRepository
 
@@ -119,3 +123,19 @@ def make_product(sku: str, *, stock: int = 10, lead_time_days: int = 2) -> Produ
         stock=stock,
         lead_time_days=lead_time_days,
     )
+
+
+def make_order(*lines: tuple[str, int], key: UUID | None = None) -> dict[str, Any]:
+    return {
+        "client_order_id": str(key or uuid4()),
+        "client_reference": "P00012",
+        "lines": [
+            {"line_ref": str(index), "sku": sku, "quantity": quantity}
+            for index, (sku, quantity) in enumerate(lines, start=1)
+        ],
+    }
+
+
+@pytest.fixture
+def order_service(session: AsyncSession) -> OrderService:
+    return build_order_service(session)

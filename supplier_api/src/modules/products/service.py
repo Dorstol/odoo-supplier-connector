@@ -28,6 +28,9 @@ class ProductService:
             server_time=server_time,
         )
 
+    async def find_unknown_skus(self, skus: set[str]) -> set[str]:
+        return skus - await self.repository.list_skus(skus)
+
     async def lock_by_skus(self, skus: list[str]) -> dict[str, Product]:
         return await self.repository.lock_by_skus(skus)
 
@@ -42,7 +45,7 @@ class ProductService:
         return await self.repository.add(product)
 
     async def add_missing(self, products: list[Product]) -> None:
-        known = await self.repository.list_skus()
+        known = await self.repository.list_skus({product.sku for product in products})
         for product in products:
             if product.sku not in known:
                 await self.repository.add(product)

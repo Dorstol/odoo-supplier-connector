@@ -38,8 +38,9 @@ class ProductRepository:
         )
         return products.all(), total or 0
 
-    async def list_skus(self) -> set[str]:
-        return set((await self.session.scalars(select(Product.sku))).all())
+    async def list_skus(self, skus: set[str]) -> set[str]:
+        found = await self.session.scalars(select(Product.sku).where(Product.sku.in_(skus)))
+        return set(found.all())
 
     async def lock_by_skus(self, skus: list[str]) -> dict[str, Product]:
         """Lock the rows in ID order, so that two orders with the same parts can't deadlock."""
