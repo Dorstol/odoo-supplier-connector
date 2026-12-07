@@ -1,0 +1,840 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* supplier_connector
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261123\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-07 09:51+0000\n"
+"PO-Revision-Date: 2026-12-07 09:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: pt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "%(count)s not matched: %(skus)s"
+msgstr "%(count)s sem correspondência: %(skus)s"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid ""
+"%(product)s has no vendor product code for %(supplier)s, so the order can't "
+"be sent. Add the code on the product's Purchase tab, or turn off \"Send to "
+"Supplier\" on the order."
+msgstr ""
+"%(product)s não tem código de produto de %(supplier)s, por isso a encomenda "
+"não pode ser enviada. Adicione o código no separador Compra do produto ou "
+"desative «Enviar ao fornecedor» na encomenda."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid ""
+"%(supplier)s takes orders in %(currency)s only. Change the currency of the "
+"order."
+msgstr ""
+"%(supplier)s só aceita encomendas em %(currency)s. Altere a moeda da "
+"encomenda."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid ""
+"%(supplier)s takes whole units only. Change the quantity of %(product)s."
+msgstr ""
+"%(supplier)s só aceita unidades inteiras. Altere a quantidade de "
+"%(product)s."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "%s created"
+msgstr "%s criados"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "%s updated"
+msgstr "%s atualizados"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "API"
+msgstr "API"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__api_key
+msgid "API Key"
+msgstr "Chave da API"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__base_url
+msgid "API URL"
+msgstr "URL da API"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.purchase_order_view_form
+msgid "Accept Supplier Changes"
+msgstr "Aceitar alterações do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__active
+msgid "Active"
+msgstr "Ativo"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__active
+msgid "An archived connection sends and receives nothing."
+msgstr "Uma ligação arquivada não envia nem recebe nada."
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_search
+msgid "Archived"
+msgstr "Arquivado"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__attempts
+msgid "Attempts"
+msgstr "Tentativas"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__kind__order_cancel
+msgid "Cancel order"
+msgstr "Cancelar encomenda"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__cancelled
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__state__cancelled
+msgid "Cancelled"
+msgstr "Cancelado"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Catalog"
+msgstr "Catálogo"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__kind__catalog_sync
+msgid "Catalog sync"
+msgstr "Sincronização do catálogo"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_connection.py:0
+msgid "Catalog sync started. Prices and stock will be updated shortly."
+msgstr ""
+"Sincronização do catálogo iniciada. Os preços e o stock serão atualizados em"
+" breve."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__company_id
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__company_id
+msgid "Company"
+msgstr "Empresa"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__supplier_confirmed_qty
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__confirmed
+msgid "Confirmed"
+msgstr "Confirmado"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__supplier_confirmed_price
+msgid "Confirmed Price"
+msgstr "Preço confirmado"
+
+#. module: supplier_connector
+#: model_terms:ir.actions.act_window,help:supplier_connector.supplier_connection_action
+msgid "Connect a supplier's API"
+msgstr "Ligue a API de um fornecedor"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_connection.py:0
+msgid "Connected. The supplier offers %s products."
+msgstr "Ligado. O fornecedor oferece %s produtos."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__connection_id
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Connection"
+msgstr "Ligação"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__create_products
+msgid "Create Missing Products"
+msgstr "Criar produtos em falta"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__create_products
+msgid ""
+"Create a product for every catalog item that has no match by vendor code or "
+"barcode. New products can be purchased, but not sold until you allow it and "
+"set a price."
+msgstr ""
+"Criar um produto para cada artigo do catálogo sem correspondência por código"
+" do fornecedor ou código de barras. Os novos produtos podem ser comprados, "
+"mas não vendidos até que o permita e defina um preço."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__create_uid
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__create_uid
+msgid "Created by"
+msgstr "Criado por"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__create_date
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__create_date
+msgid "Created on"
+msgstr "Criado em"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__currency_id
+msgid "Currency"
+msgstr "Moeda"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_form
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_list
+msgid "Date"
+msgstr "Data"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_differs
+#: model_terms:ir.ui.view,arch_db:supplier_connector.purchase_order_view_search
+msgid "Differs from Supplier"
+msgstr "Difere do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_product_supplierinfo__display_name
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__display_name
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__display_name
+#: model:ir.model.fields,field_description:supplier_connector.field_stock_picking__display_name
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__display_name
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__display_name
+msgid "Display Name"
+msgstr "Nome a apresentar"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__state__done
+msgid "Done"
+msgstr "Concluído"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__event_id
+msgid "Event"
+msgstr "Evento"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__state__failed
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Failed"
+msgstr "Falhou"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__user_id
+msgid "Gets the tasks for orders that have no buyer."
+msgstr "Recebe as tarefas das encomendas sem comprador."
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__webhook_url
+msgid "Give this address to the supplier."
+msgstr "Dê este endereço ao fornecedor."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__has_supplier_connection
+msgid "Has Supplier Connection"
+msgstr "Tem ligação ao fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_product_supplierinfo__id
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__id
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__id
+#: model:ir.model.fields,field_description:supplier_connector.field_stock_picking__id
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__id
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__id
+msgid "ID"
+msgstr "ID"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_purchase_order__supplier_order_key
+msgid ""
+"Identifies this order at the supplier, so that a repeated request can't "
+"create a second one."
+msgstr ""
+"Identifica esta encomenda no fornecedor, para que um pedido repetido não "
+"crie outra."
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__state__ignored
+msgid "Ignored"
+msgstr "Ignorado"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__kind
+msgid "Kind"
+msgstr "Espécie"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__last_error
+msgid "Last Error"
+msgstr "Último erro"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__last_sync_at
+msgid "Last Sync"
+msgstr "Última sincronização"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__write_uid
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__write_uid
+msgid "Last Updated by"
+msgstr "Última atualização por"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__write_date
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__write_date
+msgid "Last Updated on"
+msgstr "Última atualização em"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.purchase_order_view_form
+msgid "Messages"
+msgstr "Mensagens"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__name
+msgid "Name"
+msgstr "Nome"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__next_attempt_at
+msgid "Next Attempt"
+msgstr "Próxima tentativa"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "No purchase order waits for this update."
+msgstr "Nenhuma encomenda de compra espera esta atualização."
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__error
+msgid "Not Sent"
+msgstr "Não enviado"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.purchase_order_view_search
+msgid "Not Sent to Supplier"
+msgstr "Não enviado ao fornecedor"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Not cancelled at the supplier yet, next attempt at %(time)s. %(error)s"
+msgstr ""
+"Ainda não cancelado no fornecedor, próxima tentativa: %(time)s. %(error)s"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Not sent yet, next attempt at %(time)s. %(error)s"
+msgstr "Ainda não enviado, próxima tentativa: %(time)s. %(error)s"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__note
+msgid "Note"
+msgstr "Nota"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_connection.py:0
+msgid "Only purchase administrators can start a catalog sync."
+msgstr ""
+"Só os administradores de compras podem iniciar a sincronização do catálogo."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__order_id
+msgid "Order"
+msgstr "Encomenda"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__order_key
+msgid "Order Key"
+msgstr "Chave da encomenda"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "Order Updates"
+msgstr "Atualizações de encomendas"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Order was not cancelled at the supplier"
+msgstr "A encomenda não foi cancelada no fornecedor"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Order was not sent to the supplier"
+msgstr "A encomenda não foi enviada ao fornecedor"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Orders"
+msgstr "Encomendas"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__state__pending
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Pending"
+msgstr "Pendente"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_product_supplierinfo__supplier_connection_id
+msgid ""
+"Price, lead time and stock on this line come from the supplier's catalog."
+msgstr "O preço, o prazo e o stock desta linha vêm do catálogo do fornecedor."
+
+#. module: supplier_connector
+#: model:ir.model,name:supplier_connector.model_purchase_order
+msgid "Purchase Order"
+msgstr "Encomenda de compra"
+
+#. module: supplier_connector
+#: model:ir.model,name:supplier_connector.model_purchase_order_line
+msgid "Purchase Order Line"
+msgstr "Linha da encomenda de compra"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__partner_id
+msgid "Purchase orders for this vendor are sent through the connection."
+msgstr "As encomendas a este fornecedor são enviadas através da ligação."
+
+#. module: supplier_connector
+#: model_terms:ir.actions.act_window,help:supplier_connector.supplier_connection_action
+msgid ""
+"Purchase orders go to the supplier by themselves; prices, stock and order "
+"status come back."
+msgstr ""
+"As encomendas chegam sozinhas ao fornecedor; os preços, o stock e o estado "
+"das encomendas voltam ao Odoo."
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__received
+msgid "Received"
+msgstr "Recebido pelo fornecedor"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.purchase_order_view_form
+msgid "Refresh from Supplier"
+msgstr "Atualizar a partir do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__rejected
+msgid "Rejected"
+msgstr "Rejeitado"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__request_body
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_form
+msgid "Request"
+msgstr "Pedido enviado"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__response_body
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_form
+msgid "Response"
+msgstr "Resposta"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__user_id
+msgid "Responsible"
+msgstr "Responsável"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.purchase_order_view_form
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_form
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_list
+msgid "Retry"
+msgstr "Tentar novamente"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__kind__order_send
+msgid "Send order"
+msgstr "Enviar encomenda"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_purchase_order__send_to_supplier
+msgid ""
+"Send the order through the supplier's API. Turn off if you order by phone or"
+" email."
+msgstr ""
+"Enviar a encomenda através da API do fornecedor. Desative se encomendar por "
+"telefone ou e-mail."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__send_to_supplier
+msgid "Send to Supplier"
+msgstr "Enviar ao fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__sequence
+msgid "Sequence"
+msgstr "Sequência"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__shipped
+msgid "Shipped"
+msgstr "Expedido"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__state
+msgid "State"
+msgstr "Estado"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Status"
+msgstr "Estado"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "Supplier"
+msgstr "Fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_activity_id
+msgid "Supplier Activity"
+msgstr "Atividade do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__supplier_answered
+msgid "Supplier Answered"
+msgstr "O fornecedor respondeu"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_can_retry
+msgid "Supplier Can Retry"
+msgstr "Pode tentar novamente"
+
+#. module: supplier_connector
+#: model:ir.model,name:supplier_connector.model_supplier_connection
+#: model:ir.model.fields,field_description:supplier_connector.field_product_supplierinfo__supplier_connection_id
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_connection_id
+msgid "Supplier Connection"
+msgstr "Ligação ao fornecedor"
+
+#. module: supplier_connector
+#: model:ir.actions.act_window,name:supplier_connector.supplier_connection_action
+#: model:ir.ui.menu,name:supplier_connector.supplier_connection_menu
+msgid "Supplier Connections"
+msgstr "Ligações a fornecedores"
+
+#. module: supplier_connector
+#: model:ir.actions.server,name:supplier_connector.ir_cron_check_open_orders_ir_actions_server
+msgid "Supplier Connector: check open orders"
+msgstr "Supplier Connector: verificar encomendas abertas"
+
+#. module: supplier_connector
+#: model:ir.actions.server,name:supplier_connector.ir_cron_process_queue_ir_actions_server
+msgid "Supplier Connector: process messages"
+msgstr "Supplier Connector: processar mensagens"
+
+#. module: supplier_connector
+#: model:ir.actions.server,name:supplier_connector.ir_cron_sync_catalogs_ir_actions_server
+msgid "Supplier Connector: sync catalogs"
+msgstr "Supplier Connector: sincronizar catálogos"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__supplier_differs
+msgid "Supplier Differs"
+msgstr "Difere do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_expected_date
+msgid "Supplier Expected Date"
+msgstr "Data prevista do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_info
+msgid "Supplier Info"
+msgstr "Informação do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.actions.act_window,name:supplier_connector.supplier_message_action
+#: model:ir.ui.menu,name:supplier_connector.supplier_message_menu
+msgid "Supplier Journal"
+msgstr "Registo de fornecedores"
+
+#. module: supplier_connector
+#: model:ir.model,name:supplier_connector.model_supplier_message
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_message_ids
+msgid "Supplier Message"
+msgstr "Mensagem do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_message_count
+msgid "Supplier Message Count"
+msgstr "Número de mensagens"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_order_key
+msgid "Supplier Order Key"
+msgstr "Chave da encomenda no fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model,name:supplier_connector.model_product_supplierinfo
+msgid "Supplier Pricelist"
+msgstr "Lista de preços do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_status
+msgid "Supplier Status"
+msgstr "Estado no fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_product_supplierinfo__supplier_stock
+msgid "Supplier Stock"
+msgstr "Stock do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_updated_at
+msgid "Supplier Updated At"
+msgstr "Atualizado pelo fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_version
+msgid "Supplier Version"
+msgstr "Versão do fornecedor"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Supplier cancelled the order"
+msgstr "O fornecedor cancelou a encomenda"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Supplier changed the order"
+msgstr "O fornecedor alterou a encomenda"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "Supplier rejected the order"
+msgstr "O fornecedor rejeitou a encomenda"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_order_number
+msgid "Supplier's Number"
+msgstr "Número do fornecedor"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "Sync Now"
+msgstr "Sincronizar agora"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__sync_offset
+msgid "Sync Offset"
+msgstr "Posição da sincronização"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__sync_started_at
+msgid "Sync Started At"
+msgstr "Início da sincronização"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "Test Connection"
+msgstr "Testar ligação"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_connection.py:0
+msgid "The API URL must start with http:// or https://."
+msgstr "O URL da API deve começar por http:// ou https://."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The cancellation is on its way to the supplier."
+msgstr "O cancelamento está a caminho do fornecedor."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The order is on its way to the supplier."
+msgstr "A encomenda está a caminho do fornecedor."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "The purchase order already has this or a newer update."
+msgstr "A encomenda de compra já tem esta atualização ou uma mais recente."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The supplier cancelled this order."
+msgstr "O fornecedor cancelou esta encomenda."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The supplier did not cancel this order. %s"
+msgstr "O fornecedor não cancelou esta encomenda. %s"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The supplier did not get this order. %s"
+msgstr "O fornecedor não recebeu esta encomenda. %s"
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The supplier has other quantities or prices than this order."
+msgstr "O fornecedor tem outras quantidades ou preços do que esta encomenda."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "The supplier never got this order, there is nothing to cancel."
+msgstr "O fornecedor nunca recebeu esta encomenda, não há nada a cancelar."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/purchase_order.py:0
+msgid "The supplier rejected this order: nothing is in stock."
+msgstr "O fornecedor rejeitou esta encomenda: não há nada em stock."
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__webhook_secret
+msgid ""
+"The supplier signs its updates with this secret. Replace it if the supplier "
+"gave you another one."
+msgstr ""
+"O fornecedor assina as suas atualizações com este segredo. Substitua-o se o "
+"fornecedor lhe deu outro."
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_message__event_id
+msgid "The supplier's ID of a webhook event, the same when it is sent again."
+msgstr "O ID do evento no fornecedor, o mesmo quando é enviado novamente."
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_supplier_connection__currency_id
+msgid "The supplier's currency. Orders in another currency are not sent."
+msgstr "A moeda do fornecedor. As encomendas noutra moeda não são enviadas."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "There is nothing to retry."
+msgstr "Não há nada para tentar novamente."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid "This order was cancelled or confirmed again, so it can't be sent."
+msgstr ""
+"Esta encomenda foi cancelada ou confirmada novamente, por isso não pode ser "
+"enviada."
+
+#. module: supplier_connector
+#: model:ir.model.constraint,message:supplier_connector.constraint_supplier_connection_unique_vendor
+msgid "This vendor already has an active connection."
+msgstr "Este fornecedor já tem uma ligação ativa."
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_tracking_number
+#: model:ir.model.fields,field_description:supplier_connector.field_stock_picking__supplier_tracking_number
+msgid "Tracking Number"
+msgstr "Número de rastreio"
+
+#. module: supplier_connector
+#: model:ir.model,name:supplier_connector.model_stock_picking
+msgid "Transfer"
+msgstr "Transferência"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_message__tried
+msgid "Tried"
+msgstr "Tentado"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_message_view_search
+msgid "Type"
+msgstr "Tipo"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__supplier_message__kind__webhook
+msgid "Update from supplier"
+msgstr "Atualização do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__partner_id
+msgid "Vendor"
+msgstr "Fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__supplier_stock
+#: model_terms:ir.ui.view,arch_db:supplier_connector.product_supplierinfo_view_list
+msgid "Vendor Stock"
+msgstr "Stock do fornecedor"
+
+#. module: supplier_connector
+#: model:ir.model.fields.selection,name:supplier_connector.selection__purchase_order__supplier_status__queued
+msgid "Waiting to Send"
+msgstr "À espera de envio"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__webhook_secret
+msgid "Webhook Secret"
+msgstr "Segredo do webhook"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__webhook_url
+msgid "Webhook URL"
+msgstr "URL do webhook"
+
+#. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_supplier_connection__webhook_uuid
+msgid "Webhook Uuid"
+msgstr "UUID do webhook"
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_purchase_order_line__supplier_stock
+msgid ""
+"What the supplier had at the last catalog sync, in the unit of this line."
+msgstr ""
+"O que o fornecedor tinha na última sincronização, na unidade desta linha."
+
+#. module: supplier_connector
+#: model:ir.model.fields,help:supplier_connector.field_product_supplierinfo__supplier_stock
+msgid "What the supplier had at the last catalog sync."
+msgstr "O que o fornecedor tinha na última sincronização do catálogo."
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "e.g. Meridian Parts Supply"
+msgstr "p. ex., Meridian Parts Supply"
+
+#. module: supplier_connector
+#: model_terms:ir.ui.view,arch_db:supplier_connector.supplier_connection_view_form
+msgid "https://api.supplier.com"
+msgstr "https://api.supplier.com"

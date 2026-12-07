@@ -4,9 +4,11 @@ DEMO_TEST_DB ?= connector_demo_test
 COMPOSE := docker compose
 # Bypass the image entrypoint so `odoo db ...` subcommands get DB connection flags in the right position.
 ODOO := $(COMPOSE) run --rm --no-deps --entrypoint sh odoo -c
+# `odoo i18n` reads the connection only from a config file.
+WITH_DB_CONF := cp /etc/odoo/odoo.conf /tmp/odoo.conf && printf "db_host = $$HOST\ndb_user = $$USER\ndb_password = $$PASSWORD\n" >> /tmp/odoo.conf
 DB_FLAGS := --db_host "$$HOST" --db_user "$$USER" --db_password "$$PASSWORD"
 
-.PHONY: up down logs init demo test test-api e2e lint reset shell
+.PHONY: up down logs init demo test test-api e2e lint pot reset shell
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -57,6 +59,10 @@ lint:
 	uvx ruff format --check .
 	scripts/check_clean.sh
 	cd supplier_api && uv run mypy . && uv run pyright
+
+# Regenerates i18n/supplier_connector.pot from the test database: run `make test` first.
+pot:
+	$(ODOO) '$(WITH_DB_CONF) && odoo i18n export -c /tmp/odoo.conf -d $(TEST_DB) supplier_connector'
 
 reset:
 	$(COMPOSE) down -v
