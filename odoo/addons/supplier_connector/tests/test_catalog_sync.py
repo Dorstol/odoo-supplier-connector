@@ -3,6 +3,7 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from odoo.exceptions import AccessError
 from odoo.fields import Command
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import SupplierCase
 
@@ -133,6 +134,53 @@ class TestCatalogSync(SupplierCase):
         )
         self.assertEqual(products['P249'].seller_ids.price, 42.9)
         self.assertTrue(self.connection.last_sync_at)
+
+    def test_sync_now_reads_whole_catalog(self):
+        self.supplier.add_product('PADS')
+        self.sync()
+        product = self.create_product('PADS')
+        self.sync()
+        self.assertEqual(product.seller_ids.price, 10)
+        self.connection.action_sync_catalog()
+        self.sync()
+        self.assertEqual(product.seller_ids.price, 42.9)
+
+    def test_next_sync_creates_products_after_option_is_turned_on(self):
+        self.supplier.add_product('NEW', ean='4000000000031')
+        self.sync()
+        self.connection.create_products = True
+        self.sync()
+        self.assertTrue(self.env['product.product'].search([('barcode', '=', '4000000000031')]))
+
+    def test_price_in_other_currency_is_replaced_with_currency(self):
+        euro = self.env.ref('base.EUR')
+        euro.active = True
+        line = self.create_product('PADS', currency_id=euro.id).seller_ids
+        self.supplier.add_product('PADS', price='10.00', stock=0, lead_time_days=line.delay)
+        self.sync()
+        self.assertEqual((line.price, line.currency_id), (10, self.connection.currency_id))
+
+    def test_item_refused_by_database_is_skipped_and_listed(self):
+        self.connection.create_products = True
+        self.supplier.add_product('HUGE', stock=9999999999)
+        self.supplier.add_product('NAMELESS', name=None)
+        self.supplier.add_product('GOOD')
+        with mute_logger('odoo.sql_db'):
+            self.sync()
+        codes = self.env['product.supplierinfo'].search([('partner_id', '=', self.vendor.id)]).mapped('product_code')
+        self.assertEqual(codes, ['GOOD'])
+        errors = self.get_messages('catalog_sync').last_error
+        self.assertIn('HUGE: ', errors)
+        self.assertIn('NAMELESS: ', errors)
+
+    def test_nonsense_from_one_supplier_does_not_stop_others(self):
+        vendor = self.env['res.partner'].create({'name': 'Second vendor'})
+        self.connection.copy({'partner_id': vendor.id, 'active': True})
+        self.supplier.failures = ['{"items": [null], "total": 1, "server_time": "2026-12-07T12:00:00"}']
+        with mute_logger('odoo.addons.supplier_connector.models.supplier_connection'):
+            self.sync()
+        self.assertEqual(len(self.supplier.requests), 2)
+        self.assertEqual(self.get_messages('catalog_sync').state, 'failed')
 
     def test_sync_without_changes_writes_no_journal_row(self):
         self.create_product('PADS')

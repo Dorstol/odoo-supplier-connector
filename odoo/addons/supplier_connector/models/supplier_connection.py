@@ -1,15 +1,23 @@
+import logging
 import secrets
 import uuid
 from datetime import UTC, timedelta
 
+import psycopg2
+
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 from ..api_client import SupplierClient, SupplierError
+
+_logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 200
 # Repeat the last minutes of the previous sync: a change saved by the supplier while we were reading could be missed.
 SYNC_OVERLAP = timedelta(minutes=5)
+# Makes the next sync read the whole catalog, not only what changed at the supplier.
+FULL_SYNC = {'last_sync_at': False, 'sync_offset': 0}
 
 
 class SupplierConnection(models.Model):
@@ -81,6 +89,12 @@ class SupplierConnection(models.Model):
         for connection in self:
             connection.webhook_url = f'{connection.get_base_url()}/supplier_connector/webhook/{connection.webhook_uuid}'
 
+    def write(self, vals):
+        if vals.keys() & {'base_url', 'create_products', 'currency_id', 'partner_id'}:
+            # Items skipped so far may be imported now.
+            vals = {**FULL_SYNC, **vals}
+        return super().write(vals)
+
     def copy_data(self, default=None):
         # A copy is for another vendor: archived until the vendor is changed.
         return [{**values, 'active': False, **(default or {})} for values in super().copy_data(default)]
@@ -108,6 +122,7 @@ class SupplierConnection(models.Model):
     def action_sync_catalog(self):
         if not self.env.is_system() and not self.env.user.has_group('purchase.group_purchase_manager'):
             raise AccessError(self.env._("Only purchase administrators can start a catalog sync."))
+        self.sudo().write(FULL_SYNC)
         self.env.ref('supplier_connector.ir_cron_sync_catalogs').sudo()._trigger()
         return self._notify('info', self.env._("Catalog sync started. Prices and stock will be updated shortly."))
 
@@ -121,7 +136,20 @@ class SupplierConnection(models.Model):
     @api.model
     def _cron_sync_catalogs(self):
         for connection in self.search([]):
-            connection._sync_catalog()
+            try:
+                connection._sync_catalog()
+            except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY as error:
+                _logger.info("Catalog sync of %s continues in the next run: %s", connection.name, error)
+                self.env.cr.rollback()
+            except Exception as error:
+                _logger.exception("Catalog sync of %s failed", connection.name)
+                self.env.cr.rollback()
+                self.env['supplier.message']._log_sync(connection, self._new_sync_result(), f"Bad catalog: {error}")
+                self.env['ir.cron']._commit_progress(remaining=0)
+
+    @api.model
+    def _new_sync_result(self):
+        return {'updated': 0, 'created': 0, 'unmatched': [], 'errors': []}
 
     def _sync_catalog(self):
         """Read the catalog page by page and save each page, so that a later error can't undo the work."""
@@ -129,7 +157,7 @@ class SupplierConnection(models.Model):
         connection = self.with_company(self.company_id)
         client = connection._get_client()
         updated_since = self.last_sync_at and self.last_sync_at.replace(tzinfo=UTC) - SYNC_OVERLAP
-        result = {'updated': 0, 'created': 0, 'unmatched': [], 'errors': []}
+        result = self._new_sync_result()
         error = None
         while True:
             try:
@@ -180,8 +208,11 @@ class SupplierConnection(models.Model):
                         lines_by_code.get(item['sku'], PriceLine),
                         products_by_barcode.get(item.get('ean'), self.env['product.product']),
                     )
-            except (ArithmeticError, KeyError, TypeError, ValueError, UserError) as error:
-                result['errors'].append(f"{item.get('sku')}: {error}")
+            except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+                raise
+            except (ArithmeticError, KeyError, TypeError, ValueError, UserError, psycopg2.Error) as error:
+                # PostgreSQL adds technical details on the next lines.
+                result['errors'].append(f"{item.get('sku')}: {str(error).partition('\n')[0]}")
                 continue
             if outcome == 'unmatched':
                 result['unmatched'].append(item['sku'])
@@ -203,8 +234,14 @@ class SupplierConnection(models.Model):
             )
         )
         if own_lines:
-            changed = own_lines.filtered(lambda line: any(line[name] != value for name, value in values.items()))
-            changed.write({**values, 'discount': 0, 'supplier_connection_id': self.id})
+            changed = own_lines.filtered(
+                lambda line: (
+                    line.currency_id != self.currency_id or any(line[name] != value for name, value in values.items())
+                )
+            )
+            changed.write(
+                {**values, 'currency_id': self.currency_id.id, 'discount': 0, 'supplier_connection_id': self.id}
+            )
             return 'updated' if changed else None
         values.update(
             partner_id=self.partner_id.id,

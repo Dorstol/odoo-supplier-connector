@@ -54,6 +54,7 @@ class PurchaseOrder(models.Model):
     )
     supplier_tracking_number = fields.Char(string="Tracking Number", readonly=True, copy=False)
     supplier_expected_date = fields.Date(readonly=True, copy=False)
+    # When the supplier last told about the order or failed to.
     supplier_updated_at = fields.Datetime(readonly=True, copy=False)
     supplier_differs = fields.Boolean(
         string="Differs from Supplier", compute='_compute_supplier_differs', store=True, copy=False
@@ -61,9 +62,10 @@ class PurchaseOrder(models.Model):
     # The open task about differences, closed when the buyer accepts them.
     supplier_activity_id = fields.Many2one('mail.activity', readonly=True, copy=False, ondelete='set null')
     supplier_message_ids = fields.One2many('supplier.message', 'order_id', readonly=True)
-    supplier_message_count = fields.Integer(compute='_compute_supplier_message_count')
-    supplier_info = fields.Char(compute='_compute_supplier_info')
-    supplier_can_retry = fields.Boolean(compute='_compute_supplier_info')
+    # Accountants open purchase orders too, but can't read supplier messages.
+    supplier_message_count = fields.Integer(compute='_compute_supplier_message_count', compute_sudo=True)
+    supplier_info = fields.Char(compute='_compute_supplier_info', compute_sudo=True)
+    supplier_can_retry = fields.Boolean(compute='_compute_supplier_info', compute_sudo=True)
 
     @api.depends('partner_id', 'company_id')
     def _compute_has_supplier_connection(self):
@@ -269,9 +271,10 @@ class PurchaseOrder(models.Model):
         """
         self.ensure_one()
         self.supplier_updated_at = fields.Datetime.now()
+        self._close_answered_messages(data['status'])
         if data['version'] <= self.supplier_version:
             return False
-        first_answer = self.supplier_status not in ANSWERED and data['status'] in ANSWERED
+        old_confirmation = self._get_supplier_confirmation()
         lines = {str(line.id): line for line in self.order_line}
         for item in data['lines']:
             if item['line_ref'] in lines and item['confirmed_quantity'] is not None:
@@ -293,9 +296,23 @@ class PurchaseOrder(models.Model):
         if self.state == 'purchase':
             if data['status'] == 'cancelled':
                 self._notify_buyer(lambda _: _("Supplier cancelled the order"))
-            elif first_answer and self.supplier_differs:
+            elif self.supplier_differs and self._get_supplier_confirmation() != old_confirmation:
                 self._notify_buyer_about_differences()
         return True
+
+    def _close_answered_messages(self, status):
+        """Any news about the order proves that the supplier has it, even if the answer to our request was lost."""
+        kinds = ('order_send', 'order_cancel') if status in ('cancelled', 'rejected') else ('order_send',)
+        answered = self._get_current_supplier_messages().filtered(
+            lambda message: message.kind in kinds and message.state in ('pending', 'failed')
+        )
+        answered.sudo().write({'state': 'done', 'last_error': False})
+
+    def _get_supplier_confirmation(self):
+        return [
+            (line.id, line.supplier_answered, line.supplier_confirmed_units, line.supplier_confirmed_price)
+            for line in self.order_line
+        ]
 
     def _get_noon(self, date):
         """Noon in the company's time zone, so that everyone nearby sees the same day."""
@@ -311,6 +328,7 @@ class PurchaseOrder(models.Model):
             f"{format_amount(self.env, line.supplier_confirmed_price, self.currency_id)}"
             for line in self.order_line.filtered('supplier_differs')
         )
+        self.supplier_activity_id.filtered('active').unlink()
         self.supplier_activity_id = self._notify_buyer(
             lambda _: _("Supplier rejected the order") if rejected else _("Supplier changed the order"), changes
         )
@@ -324,10 +342,12 @@ class PurchaseOrder(models.Model):
     def action_refresh_supplier_order(self):
         self.ensure_one()
         try:
-            data = self.supplier_connection_id._get_client().get_order(self.supplier_order_key)
+            self._refresh_supplier_order()
         except SupplierError as error:
             raise UserError(str(error)) from error
-        self._apply_supplier_order(data)
+
+    def _refresh_supplier_order(self):
+        self._apply_supplier_order(self.supplier_connection_id._get_client().get_order(self.supplier_order_key))
 
     @api.model
     def _cron_check_open_orders(self):
@@ -341,12 +361,26 @@ class PurchaseOrder(models.Model):
             ],
             order='supplier_updated_at, id',
         )
+        silent = self.env['supplier.connection']
         for index, order in enumerate(orders, start=1):
+            connection = order.supplier_connection_id
+            if connection in silent:
+                continue
             try:
                 with self.env.cr.savepoint():
-                    order.action_refresh_supplier_order()
-            except UserError as error:
-                _logger.info("Could not check %s at the supplier: %s", order.name, error)
+                    order._refresh_supplier_order()
+            except Exception as error:  # noqa: BLE001 - one broken answer must not stop the check
+                expected = isinstance(error, SupplierError)
+                level = logging.INFO if expected else logging.WARNING
+                _logger.log(level, "Could not check %s at the supplier: %s", order.name, error, exc_info=not expected)
+                failed = order
+                if expected and error.no_answer:
+                    # Waiting for a silent supplier with every order would exceed Odoo's time limit.
+                    silent |= connection
+                    failed = orders.filtered(lambda order: order.supplier_connection_id == connection)
+                # Someone may have changed the orders while we were waiting: write in a new transaction.
+                self.env['ir.cron']._commit_progress()
+                failed.supplier_updated_at = fields.Datetime.now()
             if not self.env['ir.cron']._commit_progress(1, remaining=len(orders) - index):
                 break
 

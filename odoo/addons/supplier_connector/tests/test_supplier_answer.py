@@ -1,11 +1,13 @@
 from datetime import timedelta
 
 from freezegun import freeze_time
+from requests.exceptions import ReadTimeout
 
 from odoo import fields
 from odoo.exceptions import UserError
 from odoo.fields import Command
-from odoo.tests import Form, tagged
+from odoo.tests import Form, new_test_user, tagged
+from odoo.tools import mute_logger
 
 from .common import SupplierCase
 
@@ -26,6 +28,35 @@ class TestSupplierAnswer(SupplierCase):
         picking = order.picking_ids
         picking.move_ids.write({'quantity': quantity, 'picked': True})
         picking.with_context(skip_backorder=True).button_validate()
+
+    def lose_answer(self, *lines):
+        """The supplier saves the order, but its answer does not arrive."""
+        order = self.create_order(*lines)
+        self.supplier._create_order(order._prepare_supplier_order())
+        self.supplier.failures = [ReadTimeout('slow')]
+        self.run_queue()
+        self.assertEqual(order.supplier_status, 'queued')
+        return order
+
+    def test_update_closes_unanswered_request(self):
+        order = self.lose_answer(('PADS', 10))
+        self.answer(order, 'confirmed', [8])
+        self.assertEqual(self.get_messages('order_send').state, 'done')
+        self.assertFalse(order.supplier_can_retry)
+        self.assertEqual(order.supplier_status, 'confirmed')
+        self.assertIn('other quantities', order.supplier_info)
+
+    def test_lost_answer_does_not_reach_next_order(self):
+        order = self.lose_answer(('PADS', 10))
+        self.answer(order, 'rejected', [0])
+        order.button_cancel()
+        order.button_draft()
+        order.order_line.product_qty = 3
+        order.button_confirm()
+        with freeze_time(fields.Datetime.now() + timedelta(hours=1)):
+            self.run_queue()
+        self.assertEqual((order.supplier_status, order.supplier_version), ('received', 1))
+        self.assertEqual(order.supplier_order_number, 'SO-000002')
 
     def test_older_version_is_ignored(self):
         order = self.send_order(('PADS', 10))
@@ -86,6 +117,19 @@ class TestSupplierAnswer(SupplierCase):
         self.assertEqual(order.picking_ids.move_ids.mapped('product_uom_qty'), [8])
         self.assertFalse(order.supplier_differs)
         self.assertFalse(activity.active)
+
+    def test_accept_part_of_a_dozen_switches_to_supplier_unit(self):
+        dozen = self.env.ref('uom.product_uom_dozen')
+        order = self.send_order(('PADS', 2, {'product_uom_id': dozen.id}))
+        self.answer(order, 'confirmed', [20])
+        order.action_accept_supplier_changes()
+        line = order.order_line
+        self.assertEqual((line.product_qty, line.product_uom_id), (20, self.env.ref('uom.product_uom_unit')))
+        self.assertEqual(order.amount_untaxed, 858)
+        self.assertFalse(order.supplier_differs)
+        self.assertEqual(sum(order.picking_ids.move_ids.mapped('product_qty')), 20)
+        self.receive(order, 20)
+        self.assertEqual((line.product_id.qty_available, line.qty_received), (20, 20))
 
     def test_accept_zero_confirmed_line(self):
         order = self.send_order(('PADS', 10), ('FILTER', 2))
@@ -168,6 +212,16 @@ class TestSupplierAnswer(SupplierCase):
         self.assertTrue(order.supplier_info)
         self.assertFalse(order.acknowledged)
 
+    def test_each_change_by_supplier_gives_buyer_one_task(self):
+        order = self.send_order(('PADS', 10))
+        self.answer(order, 'confirmed', [10])
+        self.assertFalse(self.get_activities(order))
+        self.answer(order, 'confirmed', [9])
+        self.answer(order, 'shipped', [8])
+        activity = self.get_activities(order)
+        self.assertEqual(len(activity), 1)
+        self.assertIn('→ 8 ×', activity.note)
+
     def test_tracking_number_on_receipt(self):
         order = self.send_order(('PADS', 10))
         self.answer(order, 'confirmed', [10])
@@ -207,6 +261,28 @@ class TestSupplierAnswer(SupplierCase):
             self.run_cron('ir_cron_check_open_orders')
         self.assertEqual(orders.mapped('supplier_status'), ['received', 'confirmed'])
 
+    def test_broken_answer_does_not_stop_hourly_check(self):
+        broken, good = self.send_order(('PADS', 1)), self.send_order(('PADS', 2))
+        for order in (broken, good):
+            self.supplier.change_order(order.supplier_order_key, 'confirmed', [1])
+        del self.supplier.orders[broken.supplier_order_key]['tracking_number']
+        with (
+            freeze_time(fields.Datetime.now() + timedelta(hours=2)),
+            mute_logger('odoo.addons.supplier_connector.models.purchase_order'),
+        ):
+            self.run_cron('ir_cron_check_open_orders')
+        self.assertEqual((broken.supplier_status, good.supplier_status), ('received', 'confirmed'))
+
+    def test_hourly_check_asks_silent_supplier_once(self):
+        for quantity in (1, 2, 3):
+            self.send_order(('PADS', quantity))
+        self.supplier.requests.clear()
+        self.supplier.failures = [ReadTimeout('slow')] * 3
+        with freeze_time(fields.Datetime.now() + timedelta(hours=2)):
+            self.run_cron('ir_cron_check_open_orders')
+            self.run_cron('ir_cron_check_open_orders')
+        self.assertEqual(len(self.supplier.requests), 1)
+
     def test_refresh_button(self):
         order = self.send_order(('PADS', 10))
         self.supplier.change_order(order.supplier_order_key, 'confirmed', [10])
@@ -215,6 +291,12 @@ class TestSupplierAnswer(SupplierCase):
         self.supplier.failures = [500]
         with self.assertRaisesRegex(UserError, 'Test error 500'):
             order.action_refresh_supplier_order()
+
+    def test_accountant_opens_order(self):
+        order = self.send_order(('PADS', 10))
+        accountant = new_test_user(self.env, 'supplier_connector_accountant', groups='account.group_account_invoice')
+        self.env.invalidate_all()
+        self.assertEqual(Form(order.with_user(accountant)).supplier_status, 'received')
 
     def test_order_form_shows_vendor_stock(self):
         product = self.get_product('PADS')

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261123\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 09:51+0000\n"
-"PO-Revision-Date: 2026-12-07 09:51+0000\n"
+"POT-Creation-Date: 2026-12-07 10:49+0000\n"
+"PO-Revision-Date: 2026-12-07 10:49+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: pt\n"
@@ -530,6 +530,11 @@ msgid "Supplier Can Retry"
 msgstr "Pode tentar novamente"
 
 #. module: supplier_connector
+#: model:ir.model.fields,field_description:supplier_connector.field_purchase_order_line__supplier_confirmed_units
+msgid "Supplier Confirmed Units"
+msgstr "Confirmado em unidades do fornecedor"
+
+#. module: supplier_connector
 #: model:ir.model,name:supplier_connector.model_supplier_connection
 #: model:ir.model.fields,field_description:supplier_connector.field_product_supplierinfo__supplier_connection_id
 #: model:ir.model.fields,field_description:supplier_connector.field_purchase_order__supplier_connection_id
@@ -691,6 +696,15 @@ msgstr "A encomenda de compra já tem esta atualização ou uma mais recente."
 #: code:addons/supplier_connector/models/purchase_order.py:0
 msgid "The supplier cancelled this order."
 msgstr "O fornecedor cancelou esta encomenda."
+
+#. module: supplier_connector
+#. odoo-python
+#: code:addons/supplier_connector/models/supplier_message.py:0
+msgid ""
+"The supplier did not cancel the earlier order, so it was not ordered again."
+msgstr ""
+"O fornecedor não cancelou o pedido anterior, por isso não foi pedido "
+"novamente."
 
 #. module: supplier_connector
 #. odoo-python

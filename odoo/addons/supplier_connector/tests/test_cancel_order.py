@@ -140,6 +140,56 @@ class TestCancelOrder(SupplierCase):
         statuses = [supplier_order['status'] for supplier_order in self.supplier.orders.values()]
         self.assertEqual(statuses, ['cancelled', 'received'])
 
+    def test_refused_cancellation_stops_second_order(self):
+        order = self.send_order(('PADS', 10))
+        old_key = order.supplier_order_key
+        order.button_cancel()
+        order.button_draft()
+        order.button_confirm()
+        # Meanwhile the first order has left the supplier's warehouse.
+        self.supplier.change_order(old_key, 'shipped', [10], tracking_number='MPX1')
+        self.run_queue()
+        self.assertEqual(list(self.supplier.orders), [old_key])
+        self.assertEqual((order.supplier_order_key, order.supplier_status), (old_key, 'shipped'))
+        self.assertEqual(order.supplier_tracking_number, 'MPX1')
+        self.assertTrue(self.get_messages('order_send')[-1].note)
+        self.assertIn('Already shipped', self.get_activities(order).note)
+
+    def test_order_confirmed_after_refused_cancellation_is_the_same_order(self):
+        order = self.send_order(('PADS', 10))
+        self.supplier.change_order(order.supplier_order_key, 'shipped', [10])
+        order.button_cancel()
+        self.run_queue()
+        order.button_draft()
+        order.order_line.product_qty = 4
+        order.button_confirm()
+        self.run_queue()
+        self.assertEqual(len(self.supplier.orders), 1)
+        self.assertEqual((order.supplier_status, order.order_line.supplier_confirmed_qty), ('shipped', 10))
+        self.assertTrue(order.supplier_differs)
+
+    def test_order_is_replaced_once_cancellation_works(self):
+        order = self.send_order(('PADS', 10))
+        for failure in ([401], []):
+            self.supplier.failures = failure
+            order.button_cancel()
+            self.run_queue()
+            order.button_draft()
+            order.button_confirm()
+            self.run_queue()
+            self.assertEqual(order.supplier_status, 'received')
+        statuses = [supplier_order['status'] for supplier_order in self.supplier.orders.values()]
+        self.assertEqual(statuses, ['cancelled', 'received'])
+
+    def test_webhook_about_cancellation_closes_unanswered_request(self):
+        order = self.send_order(('PADS', 10))
+        order.button_cancel()
+        self.supplier.failures = [ReadTimeout('slow')]
+        self.run_queue()
+        order._apply_supplier_order(self.supplier.change_order(order.supplier_order_key, 'cancelled'))
+        self.assertEqual(self.get_messages('order_cancel').state, 'done')
+        self.assertFalse(order.supplier_info)
+
     def test_retry_refused_for_cancelled_or_outdated_order(self):
         order = self.create_order(('PADS', 10))
         self.supplier.failures = [422]

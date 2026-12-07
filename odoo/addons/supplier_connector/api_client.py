@@ -21,6 +21,10 @@ class SupplierError(Exception):
         self.temporary = temporary
         self.status = status
 
+    @property
+    def no_answer(self):
+        return self.temporary and self.status is None
+
 
 class SupplierClient:
     def __init__(self, base_url, api_key):

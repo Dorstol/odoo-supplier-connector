@@ -24,7 +24,7 @@ its own database, stock and worker, so the integration runs against a real HTTP 
 
 - **Catalog.** Every 30 minutes Odoo reads what changed at the supplier and updates vendor prices, lead times
   and stock. Products are matched by vendor code, then by barcode. Missing ones can be created. Quantity
-  discounts and dated prices entered by people stay as they are.
+  discounts and dated prices entered by people stay as they are. **Sync Now** reads the whole catalog again.
 - **Orders.** Confirming a purchase order queues it for the supplier. The buyer never waits for the supplier's
   server. An order the supplier can't take (no vendor code, half a piece, another currency) is refused on
   confirmation, with the reason.
@@ -69,15 +69,16 @@ flowchart LR
 |---|---|---|
 | the supplier is down | The order is confirmed in Odoo, waits and is sent later, once | `test_order_confirmed_during_outage_arrives_once` (end to end) |
 | the supplier saved the order, but its answer got lost | Odoo repeats the request, the supplier still has one order | `test_lost_response_leaves_one_order` (end to end) |
+| the buyer cancels and orders again, but the supplier has already shipped | No second order: the purchase order follows the shipped one | `test_refused_cancellation_stops_second_order` |
 | Odoo stops in the middle of a request, and then the order is cancelled | The order is cancelled at the supplier too, in case it got there | `test_cancel_after_crash_during_request_reaches_supplier` |
 | the buyer edits the order between attempts | The supplier's version counts, and the order shows the difference | `test_409_on_send_applies_supplier_version` |
 | the same webhook comes twice | It is applied once | `test_repeated_event_returns_200_once` |
 | "shipped" comes before "confirmed" | The order ends as shipped | `test_events_out_of_order_end_as_shipped` |
 | a webhook never comes | The hourly check asks the supplier | `test_hourly_check_updates_only_stale_open_orders` |
 | two customers order the last item | One gets it, the other is rejected | `test_two_orders_for_last_item_confirm_one` |
-| the buyer orders 2 dozen, the supplier counts pieces | 24 are ordered, and 12 confirmed show as 1 dozen | `test_order_in_dozens_is_sent_in_vendor_units`, `test_confirmed_quantity_converts_back` |
+| the buyer orders 2 dozen, the supplier counts pieces | 24 are ordered. If 20 are confirmed, the accepted line says 20 pieces, not 1.67 dozen | `test_order_in_dozens_is_sent_in_vendor_units`, `test_accept_part_of_a_dozen_switches_to_supplier_unit` |
 | goods arrive before the buyer accepts the changes | Accepting closes the rest of the receipt | `test_accept_after_partial_receipt` |
-| the production database is copied for testing | `odoo neutralize` archives the connections: the copy sends nothing | `test_neutralize_deactivates_connections` |
+| the production database is copied for testing | `odoo neutralize` archives the connections: no orders go out from the copy | `test_neutralize_deactivates_connections` |
 
 ## Screenshots
 
@@ -149,7 +150,7 @@ Going live:
 
 ## Tests
 
-- **Odoo module, over 90 tests:** queue and retries, catalog rules, differences and receipts, cancelling, access
+- **Odoo module, over 100 tests:** queue and retries, catalog rules, differences and receipts, cancelling, access
   rights, the webhook through real HTTP. The supplier is played in memory.
 - **Supplier API, over 40 tests** on PostgreSQL, including the same order sent twice at once.
 - **End to end, 3 tests:** both systems in Docker and nothing mocked. One test stops the supplier's container,

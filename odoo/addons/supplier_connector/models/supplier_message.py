@@ -108,10 +108,29 @@ class SupplierMessage(models.Model):
         # Start each message in a fresh transaction, so that the lock below sees what users have just changed.
         self.env['ir.cron']._commit_progress(remaining=len(due))
         for index, message in enumerate(due, start=1):
-            if message._start_attempt():
-                message._process()
+            message._run()
             if not self.env['ir.cron']._commit_progress(1, remaining=len(due) - index):
                 break
+
+    def _run(self):
+        """Work on one message. Whatever goes wrong here, the others get their turn."""
+        self.ensure_one()
+        try:
+            if self._start_attempt():
+                self._process()
+                # Send the changes to the database now, while errors are still caught.
+                self.env.flush_all()
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY as error:
+            # Someone changed the same order at the same moment. The supplier may already have our request, but
+            # repeating it is safe: the order key is the same.
+            _logger.info("Supplier message %s will be repeated: %s", self.id, error)
+            self.env.cr.rollback()
+            self._trigger_queue(fields.Datetime.now() + timedelta(minutes=1))
+        except Exception:
+            _logger.exception("The result of supplier message %s could not be saved", self.id)
+            self.env.cr.rollback()
+            self.next_attempt_at = fields.Datetime.now() + timedelta(hours=1)
+            self._trigger_queue(self.next_attempt_at)
 
     def _start_attempt(self):
         """Count the attempt and save that before talking to the supplier.
@@ -122,6 +141,8 @@ class SupplierMessage(models.Model):
         self.ensure_one()
         if not self._lock_if_ready():
             return False
+        if self.kind == 'order_send' and not self.tried:
+            self._reuse_order_not_cancelled()
         self.write({'attempts': self.attempts + 1, 'tried': True})
         self.env['ir.cron']._commit_progress()
         return self._lock_if_ready()
@@ -131,6 +152,7 @@ class SupplierMessage(models.Model):
         return (
             self.try_lock_for_update()
             and self.state == 'pending'
+            and self.next_attempt_at <= fields.Datetime.now()
             and self.connection_id.active
             and not self._is_waiting_for_cancellation()
         )
@@ -149,19 +171,43 @@ class SupplierMessage(models.Model):
             )
         )
 
+    def _reuse_order_not_cancelled(self):
+        """Don't order twice if the supplier refused to cancel the order's earlier version, say because it's shipped.
+
+        That version will be delivered. Sent with its key, this message brings back the order the supplier has.
+        """
+        refused = self.search(
+            [
+                ('order_id', '=', self.order_id.id),
+                ('connection_id', '=', self.connection_id.id),
+                ('kind', '=', 'order_cancel'),
+                ('state', '=', 'failed'),
+                ('id', '<', self.id),
+            ]
+        )
+        if not refused:
+            return
+        key = refused[0].order_key
+        self.write(
+            {
+                'order_key': key,
+                'request_body': json.dumps({**json.loads(self.request_body), 'client_order_id': key}, indent=2),
+                'note': self.env._("The supplier did not cancel the earlier order, so it was not ordered again."),
+            }
+        )
+        self.order_id.supplier_order_key = key
+        refused.state = 'cancelled'
+
     def _process(self):
-        self.ensure_one()
         try:
             with self.env.cr.savepoint():
                 values = getattr(self, f'_process_{self.kind}')()
         except SupplierError as error:
             self._register_failure(str(error), temporary=error.temporary)
-        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY as error:
-            # Someone changed the same order at the same moment. The supplier may already have our request, but
-            # repeating it is safe: the order key is the same.
-            _logger.info("Supplier message %s will be repeated: %s", self.id, error)
-            self.env.cr.rollback()
-            self._trigger_queue(fields.Datetime.now() + timedelta(minutes=1))
+            if error.no_answer:
+                self._postpone_others()
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            raise
         except Exception as error:  # noqa: BLE001 - one broken message must not stop the queue
             _logger.exception("Supplier message %s failed", self.id)
             self._register_failure(f"{type(error).__name__}: {error}", temporary=True)
@@ -177,6 +223,23 @@ class SupplierMessage(models.Model):
             self.write({'last_error': error, 'state': 'failed'})
             if self.order_id:
                 self.order_id._on_supplier_message_failed(self)
+
+    def _postpone_others(self):
+        """Ask a silent supplier once per run. Waiting for it with every message would take longer than Odoo lets a
+        scheduled action run, and then Odoo restarts.
+        """
+        now = fields.Datetime.now()
+        others = self.search(
+            [
+                ('connection_id', '=', self.connection_id.id),
+                ('kind', 'in', ('order_send', 'order_cancel')),
+                ('state', '=', 'pending'),
+                ('next_attempt_at', '<=', now),
+            ]
+        )
+        if others:
+            others.next_attempt_at = now + timedelta(minutes=1)
+            self._trigger_queue(now + timedelta(minutes=1))
 
     def _process_order_send(self):
         client = self.connection_id._get_client()

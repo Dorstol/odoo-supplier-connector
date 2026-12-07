@@ -4,6 +4,7 @@ from unittest.mock import patch
 from freezegun import freeze_time
 from psycopg2.errors import SerializationFailure
 from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import ReadTimeout
 
 from odoo.tests import tagged
 from odoo.tools import mute_logger
@@ -83,6 +84,37 @@ class TestQueue(SupplierCase):
         self.run_queue()
         self.assertEqual((message.state, order.supplier_status), ('done', 'received'))
         self.assertEqual(len(self.supplier.orders), 1)
+
+    def test_error_while_saving_failure_does_not_stop_others(self):
+        def write_too_big_number(message):
+            # PostgreSQL refuses it only when Odoo sends the change, which is later than this call.
+            message.order_id.supplier_version = 9999999999
+
+        for error in (SerializationFailure, ZeroDivisionError, write_too_big_number):
+            with self.subTest(error.__name__):
+                broken, good = self.create_order(('PADS', 1)), self.create_order(('PADS', 2))
+                self.supplier.failures = [422]
+                with (
+                    patch.object(type(broken), '_on_supplier_message_failed', side_effect=error),
+                    mute_logger('odoo.addons.supplier_connector.models.supplier_message', 'odoo.sql_db'),
+                ):
+                    self.run_queue()
+                self.assertEqual((broken.supplier_status, good.supplier_status), ('queued', 'received'))
+                self.assertEqual(broken.supplier_message_ids.state, 'pending')
+                broken.supplier_message_ids.state = 'cancelled'
+
+    def test_silent_supplier_is_asked_once_per_run(self):
+        with freeze_time(START):
+            orders = [self.create_order(('PADS', quantity)) for quantity in (1, 2, 3)]
+            self.supplier.failures = [ReadTimeout('slow')] * 3
+            self.run_queue()
+            self.run_queue()
+        self.assertEqual(len(self.supplier.requests), 1)
+        self.assertEqual(self.get_messages('order_send').mapped('attempts'), [1, 0, 0])
+        self.supplier.failures = []
+        with freeze_time(START + timedelta(minutes=1)):
+            self.run_queue()
+        self.assertEqual([order.supplier_status for order in orders], ['received'] * 3)
 
     def test_inactive_connection_sends_nothing(self):
         order = self.create_order(('PADS', 10))

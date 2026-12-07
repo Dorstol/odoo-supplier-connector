@@ -139,9 +139,15 @@ def test_order_confirmed_during_outage_arrives_once(odoo: Odoo) -> None:
 
 
 def test_lost_response_leaves_one_order(odoo: Odoo, through_lossy_proxy: None) -> None:
-    order_id = odoo.confirm_order(2)
-    order = odoo.wait_for_failed_attempt(order_id)
-    assert len(get_supplier_orders(order["name"])) == 1
-    odoo.call("purchase.order", "action_retry_supplier", ids=[order_id])
+    # Without the worker there are no webhooks: only a repeated request can tell Odoo that the order was saved.
+    compose("stop", "supplier-worker")
+    try:
+        order_id = odoo.confirm_order(2)
+        order = odoo.wait_for_failed_attempt(order_id)
+        assert len(get_supplier_orders(order["name"])) == 1
+        odoo.call("purchase.order", "action_retry_supplier", ids=[order_id])
+        odoo.wait_for_status(order_id, "received")
+    finally:
+        compose("start", "supplier-worker")
     odoo.wait_for_status(order_id, "shipped")
     assert len(get_supplier_orders(order["name"])) == 1
