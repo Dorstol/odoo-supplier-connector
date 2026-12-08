@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Started by every new message; the interval is only a safety net. -->
+    <record id="ir_cron_process_queue" model="ir.cron">
+        <field name="name">Supplier Connector: process messages</field>
+        <field name="model_id" ref="model_supplier_message"/>
+        <field name="state">code</field>
+        <field name="code">model._process_queue()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+    </record>
+
+    <record id="ir_cron_check_open_orders" model="ir.cron">
+        <field name="name">Supplier Connector: check open orders</field>
+        <field name="model_id" ref="purchase.model_purchase_order"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_check_open_orders()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
+
+    <record id="ir_cron_sync_catalogs" model="ir.cron">
+        <field name="name">Supplier Connector: sync catalogs</field>
+        <field name="model_id" ref="model_supplier_connection"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_catalogs()</field>
+        <field name="interval_number">30</field>
+        <field name="interval_type">minutes</field>
+    </record>
+</odoo>

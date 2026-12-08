@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="supplier_message_view_list" model="ir.ui.view">
+        <field name="name">supplier.message.list</field>
+        <field name="model">supplier.message</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-muted="state in ('ignored', 'cancelled')">
+                <header>
+                    <button name="action_retry" type="object" string="Retry"/>
+                </header>
+                <field name="create_date" string="Date"/>
+                <field name="kind" width="170px"/>
+                <field name="order_id"/>
+                <field name="connection_id" width="120px" optional="show"/>
+                <field name="attempts"/>
+                <field name="next_attempt_at" invisible="state != 'pending'"/>
+                <field name="note" optional="show"/>
+                <field name="last_error" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'pending'"
+                       decoration-success="state == 'done'" decoration-danger="state == 'failed'"/>
+                <button name="action_retry" type="object" string="Retry" icon="fa-refresh"
+                        invisible="state not in ('pending', 'failed') or kind == 'catalog_sync'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="supplier_message_view_form" model="ir.ui.view">
+        <field name="name">supplier.message.form</field>
+        <field name="model">supplier.message</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_retry" type="object" string="Retry" class="btn-primary"
+                            invisible="state not in ('pending', 'failed') or kind == 'catalog_sync'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,done"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="kind"/>
+                            <field name="order_id" invisible="not order_id"/>
+                            <field name="connection_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="create_date" string="Date"/>
+                            <field name="attempts"/>
+                            <field name="next_attempt_at" invisible="state != 'pending'"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="note" invisible="not note"/>
+                        <field name="last_error" invisible="not last_error"/>
+                    </group>
+                    <notebook invisible="not request_body and not response_body">
+                        <page string="Request" invisible="not request_body">
+                            <field name="request_body" class="font-monospace"/>
+                        </page>
+                        <page string="Response" invisible="not response_body">
+                            <field name="response_body" class="font-monospace"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="supplier_message_view_search" model="ir.ui.view">
+        <field name="name">supplier.message.search</field>
+        <field name="model">supplier.message</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+                <field name="connection_id"/>
+                <field name="last_error"/>
+                <filter name="pending" string="Pending" domain="[('state', '=', 'pending')]"/>
+                <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
+                <separator/>
+                <filter name="orders" string="Orders" domain="[('order_id', '!=', False)]"/>
+                <filter name="catalog" string="Catalog" domain="[('kind', '=', 'catalog_sync')]"/>
+                <group>
+                    <filter name="group_kind" string="Type" context="{'group_by': 'kind'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_connection" string="Connection" context="{'group_by': 'connection_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="supplier_message_action" model="ir.actions.act_window">
+        <field name="name">Supplier Journal</field>
+        <field name="res_model">supplier.message</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="supplier_message_menu" name="Supplier Journal" parent="purchase.menu_procurement_management"
+              action="supplier_message_action" sequence="20"/>
+</odoo>

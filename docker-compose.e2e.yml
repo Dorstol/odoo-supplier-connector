@@ -1,0 +1,11 @@
+# Added to docker-compose.yml by `make e2e`.
+services:
+  # Stands between Odoo and the supplier and loses one answer.
+  lossy-proxy:
+    image: python:3.12-slim
+    command: python -u /lossy_proxy.py http://supplier-api:8000
+    volumes:
+      - ./tests/e2e/lossy_proxy.py:/lossy_proxy.py:ro
+    depends_on:
+      supplier-api:
+        condition: service_healthy

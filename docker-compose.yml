@@ -1,0 +1,91 @@
+name: odoo-supplier-connector
+
+x-supplier: &supplier
+  build: ./supplier_api
+  environment:
+    SUPPLIER_DB_HOST: supplier-db
+    SUPPLIER_DB_PORT: 5432
+    SUPPLIER_DB_PASSWORD: ${SUPPLIER_DB_PASSWORD:?set SUPPLIER_DB_PASSWORD in .env}
+    SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:?set SUPPLIER_API_KEY in .env}
+    SUPPLIER_ADMIN_KEY: ${SUPPLIER_ADMIN_KEY:?set SUPPLIER_ADMIN_KEY in .env}
+    SUPPLIER_WEBHOOK_SECRET: ${SUPPLIER_WEBHOOK_SECRET:?set SUPPLIER_WEBHOOK_SECRET in .env}
+    # The UUID is the demo connection's, set in supplier_connector_demo/hooks.py.
+    SUPPLIER_WEBHOOK_URL: http://odoo:8069/supplier_connector/webhook/6f1c1c1e-3f0e-4c55-9d7e-2b8f6a0d4e11
+    CONFIRM_AFTER_SECONDS: ${CONFIRM_AFTER_SECONDS:-5}
+    SHIP_AFTER_SECONDS: ${SHIP_AFTER_SECONDS:-30}
+
+services:
+  # Odoo and its database
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck: &pg-health
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  odoo:
+    image: odoo:19.0
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ODOO_PORT:-8073}:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Read once, when supplier_connector_demo is installed.
+      SUPPLIER_API_URL: http://supplier-api:8000
+      SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:?set SUPPLIER_API_KEY in .env}
+      SUPPLIER_WEBHOOK_SECRET: ${SUPPLIER_WEBHOOK_SECRET:?set SUPPLIER_WEBHOOK_SECRET in .env}
+    volumes:
+      - ./odoo/config:/etc/odoo
+      - ./odoo/addons:/mnt/extra-addons
+      - odoo-data:/var/lib/odoo
+
+  # The supplier: a separate system with its own database
+  supplier-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: supplier
+      POSTGRES_PASSWORD: ${SUPPLIER_DB_PASSWORD:?set SUPPLIER_DB_PASSWORD in .env}
+      POSTGRES_DB: supplier
+    ports:
+      - "127.0.0.1:${SUPPLIER_DB_PORT:-5474}:5432"
+    volumes:
+      - supplier-db-data:/var/lib/postgresql/data
+    healthcheck: *pg-health
+
+  supplier-api:
+    <<: *supplier
+    command: sh -c "alembic upgrade head && python -m src.seed && exec uvicorn src.main:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      supplier-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SUPPLIER_API_PORT:-8074}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Confirms and ships orders, sends webhooks. It keeps running when the API is stopped.
+  supplier-worker:
+    <<: *supplier
+    command: python -m src.worker
+    depends_on:
+      supplier-api:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  odoo-data:
+  supplier-db-data:

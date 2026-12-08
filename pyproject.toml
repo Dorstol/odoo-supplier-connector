@@ -1,0 +1,23 @@
+# Odoo addons and scripts. The supplier API has its own pyproject.toml.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+# Odoo's own order: standard library, third party, odoo, this module.
+[tool.ruff.lint.isort]
+section-order = ["future", "standard-library", "third-party", "odoo", "first-party", "local-folder"]
+
+[tool.ruff.lint.isort.sections]
+odoo = ["odoo"]
+
+[tool.ruff.format]
+quote-style = "preserve"
+
+[tool.ruff.lint.per-file-ignores]
+# Odoo registers models through package imports, one module per line.
+"__init__.py" = ["F401", "I001"]
+# Embedded overlay CSS/JS.
+"video/record_demo.py" = ["E501"]
