@@ -11,6 +11,8 @@ placed twice.
 
 ![An order for 10 brake pads: the supplier confirms 8, the buyer accepts](docs/images/demo.gif)
 
+**[Watch the 2-minute walkthrough on YouTube](https://youtu.be/tEQDpw9KgYo)**
+
 This is a demo project. The supplier is fictional: a FastAPI service in this repository plays its side, with
 its own database, stock and worker, so the integration runs against a real HTTP API.
 
